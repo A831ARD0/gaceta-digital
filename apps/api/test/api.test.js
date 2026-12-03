@@ -17,7 +17,7 @@ test('health responde', async () => {
 
 test('la nota es pública pero solo muestra el conteo de comentarios', async () => {
   const app = buildApp({ config });
-  const res = await app.inject('/v1/notas/nota-1');
+  const res = await app.inject('/v1/notas/mensaje-editorial');
   assert.equal(res.statusCode, 200);
   assert.equal(res.json().totalComentarios, 1);
   assert.equal(res.json().comentarios, undefined);
@@ -25,8 +25,8 @@ test('la nota es pública pero solo muestra el conteo de comentarios', async () 
 
 test('los comentarios requieren sesión', async () => {
   const app = buildApp({ config });
-  assert.equal((await app.inject('/v1/notas/nota-1/comentarios')).statusCode, 401);
-  const res = await app.inject({ url: '/v1/notas/nota-1/comentarios', headers: { authorization: bearer() } });
+  assert.equal((await app.inject('/v1/notas/mensaje-editorial/comentarios')).statusCode, 401);
+  const res = await app.inject({ url: '/v1/notas/mensaje-editorial/comentarios', headers: { authorization: bearer() } });
   assert.equal(res.statusCode, 200);
   assert.equal(res.json().data.length, 1);
 });

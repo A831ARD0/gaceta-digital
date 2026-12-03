@@ -9,29 +9,34 @@
 </head>
 <body>
   <header class="barra">
-    <div class="titulos">
+    <a class="titulos" href="/">
       <span class="org" data-org></span>
       <strong class="pub" data-pub></strong>
-    </div>
-    <label class="edicion">
-      <span class="sr">Edición</span>
-      <select data-ediciones hidden></select>
-    </label>
+    </a>
+    <span class="usuario" data-usuario hidden></span>
   </header>
 
-  <main class="escenario" data-escenario aria-describedby="ayuda-zoom">
-    <p id="ayuda-zoom" class="sr">Doble toque o pellizco para acercar. Con zoom, arrastra para mover la vista.</p>
-    <p class="estado" data-estado role="status">Cargando edición…</p>
+  <main class="vista" data-vista tabindex="-1">
+    <p class="estado-texto" role="status">Cargando…</p>
   </main>
 
-  <nav class="controles" aria-label="Navegación de páginas" data-controles hidden>
-    <button type="button" data-anterior aria-label="Página anterior">‹</button>
-    <span class="contador" data-contador aria-live="polite"></span>
-    <button type="button" data-siguiente aria-label="Página siguiente">›</button>
-    <button type="button" class="secundario" data-zoom aria-label="Acercar" aria-pressed="false">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path data-mas d="M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
-    <button type="button" class="secundario" data-pantalla aria-label="Pantalla completa">⤢</button>
+  <nav class="pestanas" aria-label="Secciones">
+    <a href="/" data-pestana="inicio">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+      Inicio
+    </a>
+    <a href="/revista" data-pestana="revista">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v15H4zM13 5h7v15h-7z"/></svg>
+      Revista
+    </a>
+    <a href="/juegos" data-pestana="juegos">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/></svg>
+      Juegos
+    </a>
+    <a href="/archivo" data-pestana="archivo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v3H3zM4 7h16v13H4zM10 11h4"/></svg>
+      Archivo
+    </a>
   </nav>
 
   <script type="module" src="/src/main.js"></script>

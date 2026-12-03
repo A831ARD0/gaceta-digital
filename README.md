@@ -2,7 +2,7 @@
 
 Plataforma **open source** para publicar la revista o gaceta interna de cualquier organización: un visor hojeable propio, notas, juegos, archivo de ediciones y métricas de lectura, sin depender de servicios de pago por suscripción.
 
-> Estado: **en desarrollo**. Ya funcionan el visor hojeable y la API básica de lecturas; ver el [plan de trabajo](docs/arquitectura.md#plan-de-trabajo).
+> Estado: **en desarrollo**. Ya funcionan el visor (revista hojeable, notas, juegos y archivo) y la API de lecturas, comentarios, reacciones y trivia sobre datos en memoria; ver el [plan de trabajo](docs/arquitectura.md#plan-de-trabajo).
 
 ## Qué resuelve
 

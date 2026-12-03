@@ -6,7 +6,7 @@ import { crearGestos } from './gestos.js';
 // Arma el libro hojeable dentro de `escenario` con las páginas del PDF.
 // Estructura: escenario > marco (área del libro) > lienzo (se escala con el zoom) > libro (StPageFlip).
 // StPageFlip elimina su contenedor al destruirse, por eso se crea uno nuevo cada vez.
-export async function crearLibro(escenario, url, { onPagina, onZoom } = {}) {
+export async function crearLibro(escenario, url, { onPagina, onZoom, paginaInicial = 0 } = {}) {
   const pdf = await abrirPdf(url);
   const marco = document.createElement('div');
   marco.className = 'marco';
@@ -31,6 +31,7 @@ export async function crearLibro(escenario, url, { onPagina, onZoom } = {}) {
     return div;
   });
 
+  const inicio = Math.min(Math.max(0, paginaInicial | 0), pdf.total - 1);
   const anchoBase = 550;
   const flip = new PageFlip(contenedor, {
     width: anchoBase,
@@ -44,6 +45,7 @@ export async function crearLibro(escenario, url, { onPagina, onZoom } = {}) {
     usePortrait: true,
     mobileScrollSupport: false,
     maxShadowOpacity: 0.4,
+    startPage: inicio,
     // Los gestos los maneja gestos.js para combinar hojear con zoom.
     useMouseEvents: false,
   });
@@ -130,7 +132,7 @@ export async function crearLibro(escenario, url, { onPagina, onZoom } = {}) {
     onPagina?.(estado());
   });
 
-  cargarDesde(0);
+  cargarDesde(flip.getCurrentPageIndex());
   onPagina?.(estado());
 
   // Al cambiar de página se sale del zoom para ver la hoja completa.

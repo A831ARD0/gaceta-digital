@@ -22,9 +22,42 @@ paths:
       summary: Lista de ediciones publicadas (incluye pdfUrl para el visor)
       responses:
         '200': { description: Ediciones }
+  /v1/yo:
+    get:
+      summary: Lector con sesión (id y región del token)
+      security: [ { tokenApp: [] } ]
+      responses:
+        '200': { description: Lector }
+        '401': { description: Sin sesión }
+  /v1/ediciones/{id}/notas:
+    get:
+      summary: Notas de una edición (sin cuerpo ni comentarios; con totalComentarios)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Notas }
+        '404': { description: Edición no encontrada }
+  /v1/ediciones/{id}/juegos:
+    get:
+      summary: Trivia (sin la respuesta correcta) y sopa de letras de la edición
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Juegos }
+        '404': { description: Edición no encontrada }
+  /v1/buscar:
+    get:
+      summary: Busca en las notas de todas las ediciones (ignora acentos y mayúsculas)
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 100 } }
+      responses:
+        '200': { description: Notas encontradas, con el título de su edición }
+        '400': { description: Menos de 2 letras }
   /v1/notas/{id}:
     get:
-      summary: Nota pública con el conteo de comentarios
+      summary: Nota pública con el conteo de comentarios y reacciones
+      description: Con sesión, `misReacciones` trae las reacciones del lector.
+      security: [ {}, { tokenApp: [] } ]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
@@ -39,6 +72,69 @@ paths:
       responses:
         '200': { description: Comentarios }
         '401': { description: Sin sesión }
+    post:
+      summary: Publicar un comentario (requiere sesión)
+      security: [ { tokenApp: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texto]
+              properties:
+                texto: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '201': { description: Comentario publicado }
+        '400': { description: Texto vacío o demasiado largo }
+        '401': { description: Sin sesión }
+        '404': { description: Nota no encontrada }
+  /v1/notas/{id}/reacciones:
+    post:
+      summary: Poner o quitar una reacción (requiere sesión)
+      security: [ { tokenApp: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo]
+              properties:
+                tipo: { type: string, enum: [me-gusta, felicidades, me-inspira] }
+      responses:
+        '200': { description: Conteo actualizado y reacciones del lector }
+        '400': { description: Tipo no válido }
+        '401': { description: Sin sesión }
+  /v1/juegos/trivia/{id}/respuesta:
+    post:
+      summary: Responder una pregunta de trivia
+      description: Cualquiera puede responder. Con sesión, la primera respuesta correcta suma 10 puntos a la región del lector.
+      security: [ {}, { tokenApp: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [opcion]
+              properties:
+                opcion: { type: integer, minimum: 0, description: Índice de la opción elegida }
+      responses:
+        '200': { description: 'correcta, respuesta, puntos, yaRespondida, identificado' }
+        '400': { description: Opción no válida }
+        '404': { description: Pregunta no encontrada }
+  /v1/juegos/ranking:
+    get:
+      summary: Puntos de trivia por región, de mayor a menor
+      responses:
+        '200': { description: Ranking }
   /v1/eventos:
     post:
       summary: Registrar una lectura o reacción

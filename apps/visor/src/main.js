@@ -1,8 +1,22 @@
 import { loadConfig } from './config.js';
 import { createSesion } from './sesion.js';
 import { createApi } from './api.js';
-import { crearLibro } from './libro.js';
+import { leerRuta, pestanaDe } from './rutas.js';
+import * as inicio from './vistas/inicio.js';
+import * as nota from './vistas/nota.js';
+import * as juegos from './vistas/juegos.js';
+import * as archivo from './vistas/archivo.js';
+import * as noEncontrada from './vistas/no-encontrada.js';
 
+// La revista carga PDF.js y StPageFlip; se descarga solo al abrirla.
+const VISTAS = {
+  inicio,
+  revista: () => import('./vistas/revista.js'),
+  nota,
+  juegos,
+  archivo,
+  'no-encontrada': noEncontrada,
+};
 const $ = (sel) => document.querySelector(sel);
 
 const config = await loadConfig();
@@ -16,89 +30,78 @@ document.querySelector('meta[name="theme-color"]').content = config.primary;
 $('[data-org]').textContent = config.orgName;
 $('[data-pub]').textContent = config.pubName;
 
-const estado = $('[data-estado]');
-const controles = $('[data-controles]');
-const selector = $('[data-ediciones]');
-let libro = null;
-let edicionActual = null;
+const principal = $('[data-vista]');
+const ctx = { api, config, sesion, ediciones: [], usuario: null };
+let desmontar = null;
+let primera = true;
+let turno = 0;
 
-function mostrarError(texto) {
-  estado.textContent = texto;
-  estado.hidden = false;
-  controles.hidden = true;
+// Quién lee: se consulta al cargar y cuando la app móvil manda un token nuevo.
+async function actualizarUsuario() {
+  ctx.usuario = await api.yo();
+  const chip = $('[data-usuario]');
+  chip.textContent = ctx.usuario ? ctx.usuario.id : '';
+  chip.hidden = !ctx.usuario;
 }
 
-async function abrir(edicion) {
-  edicionActual = edicion;
-  document.title = `${edicion.titulo} · ${config.pubName}`;
-  estado.textContent = 'Cargando edición…';
-  estado.hidden = false;
-  libro?.destruir();
-  libro = null;
-  controles.hidden = true;
-  actualizarBotonZoom(false);
-
-  const url = new URL(location.href);
-  url.searchParams.set('edicion', edicion.id);
-  history.replaceState(null, '', url);
-
-  try {
-    libro = await crearLibro($('[data-escenario]'), edicion.pdfUrl, {
-      onZoom: ({ ampliado }) => actualizarBotonZoom(ampliado),
-      onPagina: ({ indice, texto }) => {
-        $('[data-contador]').textContent = texto;
-        if (indice > 0) api.evento({ tipo: 'pagina', edicionId: edicionActual.id, pagina: indice + 1 });
-      },
-    });
-    estado.hidden = true;
-    controles.hidden = false;
-    api.evento({ tipo: 'vista', edicionId: edicion.id });
-  } catch (err) {
-    console.error(err);
-    mostrarError('No se pudo abrir la edición. Revisa tu conexión e inténtalo de nuevo.');
+async function mostrar() {
+  const mio = ++turno;
+  const ruta = leerRuta(location.pathname, location.search);
+  desmontar?.();
+  desmontar = null;
+  principal.replaceChildren();
+  principal.className = `vista vista-${ruta.vista}`;
+  principal.scrollTop = 0;
+  for (const a of document.querySelectorAll('[data-pestana]')) {
+    if (a.dataset.pestana === pestanaDe(ruta.vista)) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
   }
+  let vista = VISTAS[ruta.vista];
+  if (typeof vista === 'function') {
+    try {
+      vista = await vista();
+    } catch {
+      principal.textContent = 'No se pudo cargar esta sección. Revisa tu conexión.';
+      return;
+    }
+    if (mio !== turno) return;
+  }
+  desmontar = vista.montar(principal, ctx, ruta) ?? null;
+  // Al navegar se lleva el foco al título para lectores de pantalla.
+  if (!primera) principal.querySelector('h1')?.focus({ preventScroll: true });
+  primera = false;
 }
 
-const botonZoom = $('[data-zoom]');
-function actualizarBotonZoom(ampliado) {
-  botonZoom.setAttribute('aria-pressed', String(ampliado));
-  botonZoom.setAttribute('aria-label', ampliado ? 'Alejar' : 'Acercar');
-  botonZoom.querySelector('[data-mas]').setAttribute('d', ampliado ? 'M7.5 10.5h6' : 'M10.5 7.5v6M7.5 10.5h6');
+export function ir(ruta) {
+  if (ruta === location.pathname + location.search) return;
+  history.pushState(null, '', ruta);
+  mostrar();
 }
-botonZoom.addEventListener('click', () => libro?.zoom.alternar());
 
-$('[data-anterior]').addEventListener('click', () => libro?.anterior());
-$('[data-siguiente]').addEventListener('click', () => libro?.siguiente());
-document.addEventListener('keydown', (ev) => {
-  if (ev.target instanceof HTMLSelectElement) return;
-  if (ev.key === 'ArrowRight') libro?.siguiente();
-  if (ev.key === 'ArrowLeft') libro?.anterior();
-  if (ev.key === '+' || ev.key === '=') libro?.zoom.acercar();
-  if (ev.key === '-' || ev.key === 'Escape' || ev.key === '0') libro?.zoom.restablecer();
+// Los enlaces internos cambian de vista sin recargar (la sesión vive en memoria).
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest?.('a[href]');
+  if (!a || a.target || a.hasAttribute('download') || 'externo' in a.dataset) return;
+  if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  const url = new URL(a.href, location.href);
+  if (url.origin !== location.origin) return;
+  ev.preventDefault();
+  ir(url.pathname + url.search);
 });
-
-const botonPantalla = $('[data-pantalla]');
-if (!document.fullscreenEnabled) botonPantalla.hidden = true;
-botonPantalla.addEventListener('click', () => {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen();
+window.addEventListener('popstate', mostrar);
+window.addEventListener('message', (ev) => {
+  if (ev.data?.type === 'gaceta:token') actualizarUsuario();
 });
+window.addEventListener('hashchange', () => sesion.token && actualizarUsuario());
 
 try {
-  const ediciones = await api.ediciones();
-  if (!ediciones.length) {
-    mostrarError('Todavía no hay ediciones publicadas.');
-  } else {
-    const pedida = new URLSearchParams(location.search).get('edicion');
-    const inicial = ediciones.find((e) => e.id === pedida) ?? ediciones[0];
-    if (ediciones.length > 1) {
-      selector.replaceChildren(...ediciones.map((e) => new Option(e.titulo, e.id, false, e.id === inicial.id)));
-      selector.hidden = false;
-      selector.addEventListener('change', () => abrir(ediciones.find((e) => e.id === selector.value)));
-    }
-    await abrir(inicial);
-  }
+  [ctx.ediciones] = await Promise.all([api.ediciones(), actualizarUsuario()]);
+  mostrar();
 } catch (err) {
   console.error(err);
-  mostrarError('No se pudo conectar con el servidor de la gaceta.');
+  principal.replaceChildren();
+  const p = document.createElement('p');
+  p.className = 'estado-texto error';
+  p.textContent = 'No se pudo conectar con el servidor de la gaceta.';
+  principal.append(p);
 }

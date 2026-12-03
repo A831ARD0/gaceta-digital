@@ -1,6 +1,19 @@
-# Visor hojeable
+# Visor
 
-Aplicación web que muestra la edición en PDF como revista: páginas que se voltean con el dedo, el mouse, los botones o las flechas del teclado.
+Aplicación web del lector, con cuatro pestañas:
+
+| Pestaña | Qué hace |
+| --- | --- |
+| **Inicio** | Edición más reciente y sus notas. Cada nota se lee completa en el celular, sin zoom, y enlaza a su página en la revista. |
+| **Revista** | La edición en PDF como revista hojeable (detalles abajo). |
+| **Juegos** | Trivia de la edición, sopa de letras y ranking de puntos por región. |
+| **Archivo** | Ediciones anteriores y búsqueda en todas las notas (sin importar acentos ni mayúsculas). |
+
+Sin sesión se lee todo y se juega; de los comentarios solo se ve cuántos hay. Con sesión (token de la app móvil o inicio de sesión web) se ven y escriben comentarios, se reacciona y la trivia suma puntos a la región del lector. Los comentarios se muestran como texto, nunca como HTML.
+
+## Revista hojeable
+
+Páginas que se voltean con el dedo, el mouse, los botones o las flechas del teclado. PDF.js y StPageFlip se descargan solo al abrir esta pestaña.
 
 - Render del PDF: [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0).
 - Efecto de hoja: [StPageFlip](https://github.com/Nodlik/StPageFlip) (MIT).
@@ -32,14 +45,20 @@ npm run ejemplo -w @gaceta/visor
 `public/config.json` se lee al abrir el visor, así que nombre y colores se cambian sin recompilar:
 
 ```json
-{ "orgName": "Mi organización", "pubName": "Gaceta", "primary": "#24527A", "accent": "#E9A23B", "apiUrl": "" }
+{ "orgName": "Mi organización", "pubName": "Gaceta", "primary": "#24527A", "accent": "#E9A23B", "apiUrl": "", "loginUrl": "" }
 ```
 
-`apiUrl` vacío significa que la API está en la misma dirección que el visor (en Docker, nginx reenvía `/v1` a la API).
+- `apiUrl` vacío significa que la API está en la misma dirección que el visor (en Docker, nginx reenvía `/v1` a la API).
+- `loginUrl` es el inicio de sesión web de la organización (OIDC/SAML). El visor lo abre con `?volver=<ruta>` y espera regresar a esa ruta con `#token=<jwt>`. Vacío: el visor invita a abrir la gaceta desde la app de la organización.
 
 ## Enlaces
 
-- `/?edicion=<id>` abre una edición concreta; sin parámetro abre la más reciente.
+El visor usa rutas reales (el fragmento `#` queda reservado para el token):
+
+- `/` inicio · `/nota/<id>` una nota · `/juegos` · `/archivo`
+- `/revista?edicion=<id>&pagina=<n>` abre una edición en una página; sin parámetros abre la más reciente.
+
+El servidor debe responder `index.html` en cualquier ruta (el `nginx.conf` incluido ya lo hace).
 
 ## Gestos
 
@@ -47,5 +66,7 @@ StPageFlip se configura con `useMouseEvents: false` y `src/gestos.js` maneja los
 
 ## Pendiente
 
-- Notas, juegos y archivo (pantallas del prototipo).
 - Modo sin conexión (PWA).
+- Moderación de comentarios (hoy se publican al enviarse).
+- Nombres de los autores de comentarios (hoy se muestra el identificador del token; vendrá del directorio de personal).
+- La sesión vive en memoria: al recargar la página se pierde hasta que la app mande otro token.

@@ -3,5 +3,6 @@
   "pubName": "Gaceta",
   "primary": "#24527A",
   "accent": "#E9A23B",
-  "apiUrl": ""
+  "apiUrl": "",
+  "loginUrl": ""
 }
