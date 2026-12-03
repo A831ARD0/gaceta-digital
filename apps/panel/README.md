@@ -1,10 +1,36 @@
-# Panel editorial
+# @gaceta/panel
 
-Aplicación web para el equipo editorial:
+Panel editorial de Gaceta Digital: crea ediciones, sube el PDF, captura notas, trivia y sopa de letras, y publica.
 
-- Subir el PDF de la edición y publicar notas.
-- Moderar comentarios.
-- Ver métricas: visitas por edición y ciudad, lecturas identificadas por región, notas más leídas.
-- Configurar integraciones: token de la app móvil, webhooks y claves de API.
+## Flujo
 
-Estado: por construir.
+1. **Nueva edición:** número, título y fecha. Nace como **borrador** y no la ve nadie fuera del panel.
+2. **PDF:** sube la revista exportada a PDF. El número de página de cada nota apunta a ese PDF.
+3. **Notas, trivia y sopa:** se pueden agregar, editar y borrar en cualquier momento, también con la edición publicada.
+4. **Publicar:** la edición aparece en el visor. Para quitarla, pásala a borrador; solo los borradores se pueden borrar.
+
+## Configuración
+
+- En la API: `PANEL_CLAVE` (12 caracteres o más). Sin ella el panel responde que está desactivado.
+- En `public/config.json` (o montado en Docker sin recompilar):
+
+| Clave | Para qué |
+| --- | --- |
+| `orgName`, `pubName`, `primary`, `accent` | Nombre y colores, igual que en el visor |
+| `apiUrl` | Dirección de la API si no está en el mismo dominio (vacío: mismo dominio) |
+| `visorUrl` | Dirección del visor, para el botón «Ver en la gaceta» y abrir los PDF de ejemplo |
+
+## Seguridad
+
+- La sesión dura 8 horas y vive en `sessionStorage`: se cierra al cerrar la pestaña. Cambiar `PANEL_CLAVE` cierra todas las sesiones.
+- Tras 10 intentos fallidos desde una IP, la API bloquea el inicio de sesión 15 minutos.
+- Publica el panel solo en la red interna o detrás de una VPN. El contenedor manda `noindex` y prohíbe mostrarlo dentro de otros sitios.
+- Una sola clave compartida es el primer paso; usuarios y permisos por persona (OIDC) quedan pendientes.
+
+## Desarrollo
+
+```bash
+PANEL_CLAVE=una-clave-larga-de-prueba npm run dev   # API, en la raíz
+npm run dev:panel                                  # panel en http://localhost:5174
+npm test -w @gaceta/panel
+```

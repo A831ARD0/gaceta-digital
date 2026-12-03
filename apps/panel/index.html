@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Panel editorial</title>
+  <link rel="stylesheet" href="/src/estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <a class="titulos" href="#/">
+      <span class="org" data-org></span>
+      <strong class="pub"><span data-pub></span> · Panel editorial</strong>
+    </a>
+    <button type="button" class="boton-barra" data-salir hidden>Cerrar sesión</button>
+  </header>
+  <main class="vista" data-vista tabindex="-1">
+    <p role="status">Cargando…</p>
+  </main>
+  <div class="aviso" data-aviso role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+import { randomBytes } from 'node:crypto';
+import { clavePanelValida, claveCorrecta, emitirSesion, esEditor } from '../lib/panel-auth.js';
+import { guardarPdf, borrarPdf, ErrorArchivo } from '../lib/archivos.js';
+import {
+  ErrorValidacion,
+  validar,
+  texto,
+  entero,
+  fecha,
+  unoDe,
+  parrafos,
+  listaTextos,
+  palabrasSopa,
+} from '../lib/validar.js';
+
+const MAX_FALLOS = 10;
+const VENTANA_FALLOS_MS = 15 * 60 * 1000;
+
+const REGLAS_EDICION = {
+  numero: entero('El número', 1, 100000),
+  titulo: texto('El título', 120, { requerido: true }),
+  publicadaEn: fecha('La fecha'),
+};
+const REGLAS_NOTA = {
+  titulo: texto('El título', 160, { requerido: true }),
+  pagina: entero('La página', 1, 2000),
+  seccion: texto('La sección', 60),
+  region: texto('La región', 60),
+  resumen: texto('El resumen', 400),
+  cuerpo: parrafos('El texto'),
+};
+const REGLAS_TRIVIA = {
+  pregunta: texto('La pregunta', 300, { requerido: true }),
+  opciones: listaTextos('opciones', { min: 2, max: 5, maxLargo: 120 }),
+  correcta: entero('La respuesta correcta', 0, 4, { requerido: true }),
+};
+const REGLAS_SOPA = { titulo: texto('El título', 80), palabras: palabrasSopa };
+
+const slug = (t) =>
+  String(t ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50)
+    .replace(/-+$/, '');
+const nuevoId = (base) => `${slug(base) || 'id'}-${randomBytes(3).toString('hex')}`;
+
+// Panel editorial: crea y publica ediciones, sube el PDF y edita notas y juegos.
+// Todo requiere la sesión del panel salvo el inicio de sesión.
+export default async function rutasPanel(app, { store, config }) {
+  const fallos = new Map(); // ip -> { n, desde }
+
+  // El PDF llega como flujo y se escribe a disco sin cargarlo entero en memoria.
+  app.addContentTypeParser('application/pdf', (_req, flujo, listo) => listo(null, flujo));
+
+  app.setErrorHandler((err, request, reply) => {
+    if (err instanceof ErrorValidacion) return reply.code(400).send({ error: err.message });
+    if (err instanceof ErrorArchivo) return reply.code(err.status).send({ error: err.message });
+    if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: err.message });
+    request.log.error(err);
+    return reply.code(500).send({ error: 'Error interno' });
+  });
+
+  app.addHook('onRequest', async (request, reply) => {
+    if (!request.url.startsWith('/v1/panel/')) return;
+    if (!clavePanelValida(config.panelClave)) {
+      return reply.code(503).send({ error: 'El panel está desactivado: define PANEL_CLAVE en el servidor' });
+    }
+    if (request.routeOptions.url === '/v1/panel/sesion') return;
+    if (!esEditor(request, config.panelClave)) return reply.code(401).send({ error: 'La sesión del panel caducó' });
+  });
+
+  app.post('/v1/panel/sesion', async (request, reply) => {
+    const ahora = Date.now();
+    const registro = fallos.get(request.ip);
+    if (registro && ahora - registro.desde > VENTANA_FALLOS_MS) fallos.delete(request.ip);
+    if ((fallos.get(request.ip)?.n ?? 0) >= MAX_FALLOS) {
+      return reply.code(429).send({ error: 'Demasiados intentos. Espera unos minutos.' });
+    }
+    if (!claveCorrecta(request.body?.clave, config.panelClave)) {
+      if (fallos.size > 10000) fallos.clear();
+      const r = fallos.get(request.ip) ?? { n: 0, desde: ahora };
+      r.n++;
+      fallos.set(request.ip, r);
+      return reply.code(401).send({ error: 'Clave incorrecta' });
+    }
+    fallos.delete(request.ip);
+    return emitirSesion(config.panelClave);
+  });
+
+  // ---- Ediciones ----
+  const edicionO404 = async (id, reply) => {
+    const e = await store.panelEdicion(id);
+    if (!e) reply.code(404).send({ error: 'Edición no encontrada' });
+    return e;
+  };
+
+  app.get('/v1/panel/ediciones', async () => ({ data: await store.panelEdiciones() }));
+
+  app.post('/v1/panel/ediciones', async (request, reply) => {
+    const datos = validar(request.body, REGLAS_EDICION);
+    const id = nuevoId(datos.numero ? `edicion-${datos.numero}` : datos.titulo);
+    return reply.code(201).send(await store.crearEdicion({ id, ...datos }));
+  });
+
+  app.get('/v1/panel/ediciones/:id', async (request, reply) => edicionO404(request.params.id, reply));
+
+  app.patch('/v1/panel/ediciones/:id', async (request, reply) => {
+    const actual = await edicionO404(request.params.id, reply);
+    if (!actual) return reply;
+    const cambios = validar(
+      request.body,
+      { ...REGLAS_EDICION, estado: unoDe('estado', ['borrador', 'publicada']) },
+      { parcial: true },
+    );
+    if (cambios.estado === 'publicada' && !actual.pdfUrl) {
+      return reply.code(409).send({ error: 'Sube el PDF antes de publicar la edición' });
+    }
+    return store.actualizarEdicion(actual.id, cambios);
+  });
+
+  app.delete('/v1/panel/ediciones/:id', async (request, reply) => {
+    const actual = await edicionO404(request.params.id, reply);
+    if (!actual) return reply;
+    if (actual.estado === 'publicada') {
+      return reply.code(409).send({ error: 'Pasa la edición a borrador antes de borrarla' });
+    }
+    await store.borrarEdicion(actual.id);
+    await borrarPdf(config, actual.pdfUrl);
+    return reply.code(204).send();
+  });
+
+  app.put('/v1/panel/ediciones/:id/pdf', async (request, reply) => {
+    const actual = await edicionO404(request.params.id, reply);
+    if (!actual) {
+      request.body?.resume?.();
+      return reply;
+    }
+    if (typeof request.body?.pipe !== 'function') return reply.code(415).send({ error: 'Envía el archivo como application/pdf' });
+    const pdfUrl = await guardarPdf(config, actual.id, request.body);
+    const edicion = await store.actualizarEdicion(actual.id, { pdfUrl });
+    await borrarPdf(config, actual.pdfUrl);
+    return edicion;
+  });
+
+  // ---- Notas ----
+  app.post('/v1/panel/ediciones/:id/notas', async (request, reply) => {
+    const edicion = await edicionO404(request.params.id, reply);
+    if (!edicion) return reply;
+    const datos = validar(request.body, REGLAS_NOTA);
+    return reply.code(201).send(await store.crearNota(edicion.id, { id: nuevoId(datos.titulo), ...datos }));
+  });
+
+  app.patch('/v1/panel/notas/:id', async (request, reply) => {
+    const datos = validar(request.body, REGLAS_NOTA, { parcial: true });
+    const nota = await store.actualizarNota(request.params.id, datos);
+    return nota ?? reply.code(404).send({ error: 'Nota no encontrada' });
+  });
+
+  app.delete('/v1/panel/notas/:id', async (request, reply) =>
+    (await store.borrarNota(request.params.id)) ? reply.code(204).send() : reply.code(404).send({ error: 'Nota no encontrada' }),
+  );
+
+  // ---- Trivia ----
+  const revisarCorrecta = ({ opciones, correcta }) => {
+    if (correcta >= opciones.length) throw new ErrorValidacion('La respuesta correcta debe ser una de las opciones');
+  };
+
+  app.post('/v1/panel/ediciones/:id/trivias', async (request, reply) => {
+    const edicion = await edicionO404(request.params.id, reply);
+    if (!edicion) return reply;
+    const datos = validar(request.body, REGLAS_TRIVIA);
+    revisarCorrecta(datos);
+    return reply.code(201).send(await store.crearTrivia(edicion.id, { id: nuevoId('trivia'), ...datos }));
+  });
+
+  app.patch('/v1/panel/trivias/:id', async (request, reply) => {
+    const actual = await store.panelTrivia(request.params.id);
+    if (!actual) return reply.code(404).send({ error: 'Pregunta no encontrada' });
+    const datos = validar(request.body, REGLAS_TRIVIA, { parcial: true });
+    revisarCorrecta({ ...actual, ...datos });
+    return store.actualizarTrivia(actual.id, datos);
+  });
+
+  app.delete('/v1/panel/trivias/:id', async (request, reply) =>
+    (await store.borrarTrivia(request.params.id))
+      ? reply.code(204).send()
+      : reply.code(404).send({ error: 'Pregunta no encontrada' }),
+  );
+
+  // ---- Sopa de letras (una por edición) ----
+  app.put('/v1/panel/ediciones/:id/sopa', async (request, reply) => {
+    const edicion = await edicionO404(request.params.id, reply);
+    if (!edicion) return reply;
+    return store.guardarSopa(edicion.id, validar(request.body, REGLAS_SOPA));
+  });
+
+  app.delete('/v1/panel/ediciones/:id/sopa', async (request, reply) =>
+    (await store.borrarSopa(request.params.id))
+      ? reply.code(204).send()
+      : reply.code(404).send({ error: 'La edición no tiene sopa de letras' }),
+  );
+}

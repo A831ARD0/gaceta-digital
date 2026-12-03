@@ -16,14 +16,35 @@ API REST de Gaceta Digital (Node.js + Fastify). Contrato completo en [`docs/api/
 | POST | `/v1/juegos/trivia/:id/respuesta` | no (con sesión suma puntos a la región) |
 | GET | `/v1/juegos/ranking` | no |
 | POST | `/v1/eventos` | no para `vista`/`pagina`; sí para `reaccion` |
-| GET | `/v1/metricas/visitas` | no (por definir permisos) |
+| GET | `/v1/metricas/visitas` | panel |
+| GET | `/v1/archivos/ediciones/:nombre` | no (PDF subidos desde el panel) |
+
+### Panel editorial
+
+Todas requieren la sesión del panel (`Authorization: Bearer <token>`), que se obtiene con `POST /v1/panel/sesion` y la clave `PANEL_CLAVE`. La sesión dura 8 horas; tras 10 intentos fallidos desde la misma IP se bloquea 15 minutos. Sin una `PANEL_CLAVE` válida (12 caracteres o más, distinta de la de ejemplo) todas responden 503.
+
+| Método | Ruta | Qué hace |
+| --- | --- | --- |
+| POST | `/v1/panel/sesion` | Entra con `{ "clave": "…" }` |
+| GET / POST | `/v1/panel/ediciones` | Lista todas (también borradores) / crea un borrador |
+| GET / PATCH / DELETE | `/v1/panel/ediciones/:id` | Detalle con notas y juegos / cambia datos o `estado` / borra (solo borradores) |
+| PUT | `/v1/panel/ediciones/:id/pdf` | Sube el PDF (`content-type: application/pdf`, máximo `MAX_PDF_MB`) |
+| POST | `/v1/panel/ediciones/:id/notas` | Agrega una nota |
+| PATCH / DELETE | `/v1/panel/notas/:id` | Edita / borra una nota |
+| POST | `/v1/panel/ediciones/:id/trivias` | Agrega una pregunta |
+| PATCH / DELETE | `/v1/panel/trivias/:id` | Edita / borra una pregunta |
+| PUT / DELETE | `/v1/panel/ediciones/:id/sopa` | Guarda / quita la sopa de letras |
+
+Las ediciones nacen como **borrador**: no aparecen en ninguna ruta pública (ni sus notas, búsquedas o juegos) hasta publicarlas, y para publicar hace falta el PDF. Para borrar una edición publicada, primero se pasa a borrador.
+
+Los PDF se guardan en `ARCHIVOS_DIR` (por defecto `./archivos`; en Docker, el volumen `archivos`) con un nombre aleatorio, y se borran al reemplazarlos o al borrar la edición.
 
 ## Almacenamiento
 
 - **Con `DATABASE_URL`**: PostgreSQL. Al arrancar aplica las migraciones de `src/db/migraciones/` que falten, en orden y cada una en su transacción (un candado evita que dos réplicas migren a la vez). Con `DATOS_EJEMPLO=true` carga la edición ficticia si la base no tiene ediciones.
 - **Sin `DATABASE_URL`**: memoria, con el contenido de ejemplo. Solo para desarrollo; todo se pierde al reiniciar.
 
-Para cambiar el esquema, agrega un archivo nuevo (`002-...sql`); nunca edites una migración ya publicada.
+Para cambiar el esquema, agrega un archivo nuevo (`003-...sql`); nunca edites una migración ya publicada.
 
 La búsqueda usa la extensión `unaccent` de PostgreSQL (incluida en la imagen oficial; la migración la crea).
 

@@ -4,7 +4,7 @@ import { buildApp } from '../src/app.js';
 import { signToken } from '../src/lib/token.js';
 import { motores } from './motores.js';
 
-const config = { appTokenSecret: 'secreto-de-prueba' };
+const config = { appTokenSecret: 'secreto-de-prueba', panelClave: 'clave-del-panel-de-prueba' };
 const bearer = () => {
   const iat = Math.floor(Date.now() / 1000);
   return `Bearer ${signToken({ sub: 'u-7', region: 'Centro', iat, exp: iat + 300 }, config.appTokenSecret)}`;
@@ -43,7 +43,8 @@ for (const motor of motores) {
     assert.equal(anon.json().identificado, false);
     const ident = await app.inject({ method: 'POST', url: '/v1/eventos', payload: body, headers: { authorization: bearer() } });
     assert.equal(ident.json().identificado, true);
-    const m = (await app.inject('/v1/metricas/visitas')).json();
+    const sesion = (await app.inject({ method: 'POST', url: '/v1/panel/sesion', payload: { clave: config.panelClave } })).json();
+    const m = (await app.inject({ url: '/v1/metricas/visitas', headers: { authorization: `Bearer ${sesion.token}` } })).json();
     assert.equal(m.total, 2);
     assert.equal(m.identificadas, 1);
     assert.equal(m.porCiudad.Monterrey, 1);

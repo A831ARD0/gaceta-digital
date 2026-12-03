@@ -11,6 +11,40 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Token HS256 firmado por la app móvil de la organización (vida máxima 10 minutos).
+    sesionPanel:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Sesión del panel editorial (POST /v1/panel/sesion); dura 8 horas.
+  schemas:
+    EdicionPanel:
+      type: object
+      properties:
+        id: { type: string }
+        numero: { type: [integer, 'null'] }
+        titulo: { type: string, maxLength: 120 }
+        publicadaEn: { type: string, format: date }
+        pdfUrl: { type: string, description: Vacío hasta subir el PDF }
+        estado: { type: string, enum: [borrador, publicada] }
+    NotaEntrada:
+      type: object
+      properties:
+        titulo: { type: string, maxLength: 160 }
+        pagina: { type: [integer, 'null'], minimum: 1 }
+        seccion: { type: [string, 'null'], maxLength: 60 }
+        region: { type: [string, 'null'], maxLength: 60 }
+        resumen: { type: [string, 'null'], maxLength: 400 }
+        cuerpo:
+          description: Lista de párrafos, o un texto con párrafos separados por una línea en blanco.
+          oneOf:
+            - { type: array, items: { type: string } }
+            - { type: string }
+    TriviaEntrada:
+      type: object
+      properties:
+        pregunta: { type: string, maxLength: 300 }
+        opciones: { type: array, minItems: 2, maxItems: 5, items: { type: string, maxLength: 120 } }
+        correcta: { type: integer, minimum: 0, description: Índice de la opción correcta }
 paths:
   /health:
     get:
@@ -159,5 +193,182 @@ paths:
   /v1/metricas/visitas:
     get:
       summary: Visitas totales, identificadas y por ciudad
+      security: [ { sesionPanel: [] } ]
       responses:
         '200': { description: Resumen }
+        '401': { description: Requiere la sesión del panel }
+  /v1/archivos/ediciones/{nombre}:
+    get:
+      summary: PDF de una edición subido desde el panel
+      parameters:
+        - { name: nombre, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]+\.pdf$' } }
+      responses:
+        '200': { description: PDF, content: { application/pdf: {} } }
+        '404': { description: No existe }
+  /v1/panel/sesion:
+    post:
+      summary: Entrar al panel editorial
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clave]
+              properties:
+                clave: { type: string }
+      responses:
+        '200':
+          description: Sesión
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  expira: { type: integer, description: Segundos desde 1970 }
+        '401': { description: Clave incorrecta }
+        '429': { description: Demasiados intentos fallidos }
+        '503': { description: Panel desactivado (sin PANEL_CLAVE válida) }
+  /v1/panel/ediciones:
+    get:
+      summary: Todas las ediciones, también los borradores
+      security: [ { sesionPanel: [] } ]
+      responses:
+        '200': { description: Ediciones }
+    post:
+      summary: Crear una edición en borrador
+      security: [ { sesionPanel: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo, publicadaEn]
+              properties:
+                numero: { type: [integer, 'null'], minimum: 1 }
+                titulo: { type: string, maxLength: 120 }
+                publicadaEn: { type: string, format: date }
+      responses:
+        '201': { description: Creada, content: { application/json: { schema: { $ref: '#/components/schemas/EdicionPanel' } } } }
+        '400': { description: Datos inválidos }
+  /v1/panel/ediciones/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Edición con sus notas, trivia (con la respuesta correcta) y sopa
+      security: [ { sesionPanel: [] } ]
+      responses:
+        '200': { description: Edición }
+        '404': { description: No existe }
+    patch:
+      summary: Cambiar datos o publicar / pasar a borrador
+      security: [ { sesionPanel: [] } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                numero: { type: [integer, 'null'] }
+                titulo: { type: string }
+                publicadaEn: { type: string, format: date }
+                estado: { type: string, enum: [borrador, publicada] }
+      responses:
+        '200': { description: Edición actualizada }
+        '409': { description: Publicar sin PDF }
+    delete:
+      summary: Borrar un borrador con sus notas, juegos y PDF
+      security: [ { sesionPanel: [] } ]
+      responses:
+        '204': { description: Borrada }
+        '409': { description: Está publicada }
+  /v1/panel/ediciones/{id}/pdf:
+    put:
+      summary: Subir o reemplazar el PDF
+      security: [ { sesionPanel: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/pdf: {}
+      responses:
+        '200': { description: Edición con el nuevo pdfUrl }
+        '413': { description: Más grande que MAX_PDF_MB }
+        '415': { description: No es un PDF }
+  /v1/panel/ediciones/{id}/notas:
+    post:
+      summary: Agregar una nota
+      security: [ { sesionPanel: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/NotaEntrada' } } }
+      responses:
+        '201': { description: Nota creada }
+  /v1/panel/notas/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      summary: Editar una nota (solo los campos enviados)
+      security: [ { sesionPanel: [] } ]
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/NotaEntrada' } } }
+      responses:
+        '200': { description: Nota }
+        '404': { description: No existe }
+    delete:
+      summary: Borrar una nota con sus comentarios y reacciones
+      security: [ { sesionPanel: [] } ]
+      responses:
+        '204': { description: Borrada }
+  /v1/panel/ediciones/{id}/trivias:
+    post:
+      summary: Agregar una pregunta de trivia
+      security: [ { sesionPanel: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TriviaEntrada' } } }
+      responses:
+        '201': { description: Pregunta creada }
+  /v1/panel/trivias/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    patch:
+      summary: Editar una pregunta
+      security: [ { sesionPanel: [] } ]
+      requestBody:
+        content: { application/json: { schema: { $ref: '#/components/schemas/TriviaEntrada' } } }
+      responses:
+        '200': { description: Pregunta }
+    delete:
+      summary: Borrar una pregunta y los puntos ganados con ella
+      security: [ { sesionPanel: [] } ]
+      responses:
+        '204': { description: Borrada }
+  /v1/panel/ediciones/{id}/sopa:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Guardar la sopa de letras de la edición
+      security: [ { sesionPanel: [] } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                titulo: { type: [string, 'null'], maxLength: 80 }
+                palabras: { type: array, minItems: 3, maxItems: 10, items: { type: string }, description: 3 a 10 letras cada una; se quitan acentos y se conserva la Ñ }
+      responses:
+        '200': { description: Sopa }
+    delete:
+      summary: Quitar la sopa de letras
+      security: [ { sesionPanel: [] } ]
+      responses:
+        '204': { description: Quitada }

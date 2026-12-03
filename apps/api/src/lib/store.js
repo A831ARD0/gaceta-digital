@@ -9,17 +9,24 @@ const normalizar = (texto) =>
     .replace(/\p{M}/gu, '')
     .toLowerCase();
 
-// Almacén en memoria para el esqueleto. Se reemplazará por PostgreSQL
-// manteniendo esta misma interfaz.
+const porFecha = (a, b) => b.publicadaEn.localeCompare(a.publicadaEn) || b.id.localeCompare(a.id);
+
+// Almacén en memoria para desarrollo y pruebas; misma interfaz que el de PostgreSQL.
+// Lo público solo ve ediciones publicadas; los métodos panel* ven también los borradores.
 export function createMemoryStore(datos = ejemplo()) {
-  const ediciones = [...datos.ediciones].sort((a, b) => b.publicadaEn.localeCompare(a.publicadaEn));
-  const notas = datos.notas.map((n) => ({ comentarios: [], ...n }));
-  const trivias = datos.trivias;
-  const sopas = datos.sopas;
+  const ediciones = datos.ediciones.map((e) => ({ estado: 'publicada', numero: null, ...e }));
+  const notas = datos.notas.map((n, i) => ({ orden: i, comentarios: [], ...n }));
+  let trivias = datos.trivias.map((t, i) => ({ orden: i, ...t }));
+  let sopas = [...datos.sopas];
   const eventos = [];
   const reacciones = new Map(); // notaId -> Map(tipo -> Set(usuarioId))
-  const respuestas = new Map(); // triviaId -> Map(usuarioId -> correcta)
-  const puntos = new Map(); // región -> puntos
+  const respuestas = new Map(); // triviaId -> Map(usuarioId -> {region, puntos})
+
+  const edicion = (id) => ediciones.find((e) => e.id === id) ?? null;
+  const publicada = (id) => edicion(id)?.estado === 'publicada';
+  const notasDe = (edicionId) =>
+    notas.filter((n) => n.edicionId === edicionId).sort((a, b) => a.orden - b.orden || a.id.localeCompare(b.id));
+  const siguiente = (lista) => Math.max(-1, ...lista.map((x) => x.orden)) + 1;
 
   const conteoReacciones = (notaId, usuarioId) => {
     const porTipo = reacciones.get(notaId);
@@ -33,32 +40,42 @@ export function createMemoryStore(datos = ejemplo()) {
     return { conteo, mias };
   };
 
-  const resumenNota = ({ comentarios, cuerpo, ...n }) => ({ ...n, totalComentarios: comentarios.length });
+  const resumenNota = ({ comentarios, cuerpo, orden, ...n }) => ({ ...n, totalComentarios: comentarios.length });
+  const notaCompleta = ({ comentarios, ...n }) => ({ ...n, totalComentarios: comentarios.length });
+  const vistaEdicion = ({ estado, ...e }) => e;
+  const conConteo = (e) => ({ ...e, notas: notas.filter((n) => n.edicionId === e.id).length });
+  const olvidarNota = (id) => reacciones.delete(id);
+  const olvidarTrivia = (id) => respuestas.delete(id);
 
   return {
     listEdiciones: () =>
-      ediciones.map((e) => ({ ...e, notas: notas.filter((n) => n.edicionId === e.id).length })),
-    getEdicion: (id) => ediciones.find((e) => e.id === id) ?? null,
-    listNotas: (edicionId) => notas.filter((n) => n.edicionId === edicionId).map(resumenNota),
+      ediciones
+        .filter((e) => e.estado === 'publicada')
+        .sort(porFecha)
+        .map((e) => conConteo(vistaEdicion(e))),
+    getEdicion: (id) => (publicada(id) ? vistaEdicion(edicion(id)) : null),
+    listNotas: (edicionId) => notasDe(edicionId).map(resumenNota),
     getNota: (id) => {
       const n = notas.find((x) => x.id === id);
-      if (!n) return null;
-      const { comentarios, ...resto } = n;
-      return { ...resto, totalComentarios: comentarios.length };
+      if (!n || !publicada(n.edicionId)) return null;
+      const { orden, ...resto } = notaCompleta(n);
+      return resto;
     },
     listComentarios: (notaId) => [...(notas.find((n) => n.id === notaId)?.comentarios ?? [])],
     buscarNotas: (consulta) => {
       const q = normalizar(consulta).trim();
       if (!q) return [];
-      return notas
-        .filter((n) => normalizar([n.titulo, n.seccion, n.region, n.resumen, ...n.cuerpo].join(' ')).includes(q))
+      return ediciones
+        .filter((e) => e.estado === 'publicada')
+        .sort(porFecha)
+        .flatMap((e) => notasDe(e.id).map((n) => ({ n, e })))
+        .filter(({ n }) => normalizar([n.titulo, n.seccion, n.region, n.resumen, ...n.cuerpo].join(' ')).includes(q))
         .slice(0, 50)
-        .map((n) => ({ ...resumenNota(n), edicion: ediciones.find((e) => e.id === n.edicionId)?.titulo ?? null }));
+        .map(({ n, e }) => ({ ...resumenNota(n), edicion: e.titulo }));
     },
 
     addComentario: (notaId, comentario) => {
-      const nota = notas.find((n) => n.id === notaId);
-      nota.comentarios.push(comentario);
+      notas.find((n) => n.id === notaId).comentarios.push(comentario);
       return comentario;
     },
 
@@ -73,14 +90,20 @@ export function createMemoryStore(datos = ejemplo()) {
       return conteoReacciones(notaId, usuarioId);
     },
 
-    // Juegos de la edición; la respuesta correcta nunca sale de la API.
+    // Juegos de la edición; la respuesta correcta nunca sale de la API pública.
     juegos: (edicionId) => ({
       trivia: trivias
         .filter((t) => t.edicionId === edicionId)
-        .map(({ correcta, ...t }) => t),
+        .sort((a, b) => a.orden - b.orden)
+        .map(({ correcta, orden, ...t }) => t),
       sopa: sopas.find((s) => s.edicionId === edicionId) ?? null,
     }),
-    getTrivia: (id) => trivias.find((t) => t.id === id) ?? null,
+    getTrivia: (id) => {
+      const t = trivias.find((x) => x.id === id);
+      if (!t || !publicada(t.edicionId)) return null;
+      const { orden, ...resto } = t;
+      return resto;
+    },
     // Solo la primera respuesta de cada persona suma puntos a su región.
     responderTrivia: (trivia, opcion, usuario) => {
       const correcta = opcion === trivia.correcta;
@@ -91,23 +114,28 @@ export function createMemoryStore(datos = ejemplo()) {
         const porUsuario = respuestas.get(trivia.id);
         yaRespondida = porUsuario.has(usuario.id);
         if (!yaRespondida) {
-          porUsuario.set(usuario.id, correcta);
-          if (correcta && usuario.region) {
-            sumados = PUNTOS_TRIVIA;
-            puntos.set(usuario.region, (puntos.get(usuario.region) ?? 0) + sumados);
-          }
+          sumados = correcta && usuario.region ? PUNTOS_TRIVIA : 0;
+          porUsuario.set(usuario.id, { region: usuario.region ?? null, puntos: sumados });
         }
       }
       return { correcta, respuesta: trivia.correcta, puntos: sumados, yaRespondida };
     },
-    ranking: () =>
-      [...puntos].map(([region, pts]) => ({ region, puntos: pts })).sort((a, b) => b.puntos - a.puntos),
+    ranking: () => {
+      const puntos = new Map();
+      for (const porUsuario of respuestas.values()) {
+        for (const { region, puntos: p } of porUsuario.values()) {
+          if (region && p > 0) puntos.set(region, (puntos.get(region) ?? 0) + p);
+        }
+      }
+      return [...puntos]
+        .map(([region, pts]) => ({ region, puntos: pts }))
+        .sort((a, b) => b.puntos - a.puntos || a.region.localeCompare(b.region));
+    },
 
     addEvento: (evento) => {
       eventos.push(evento);
       return evento;
     },
-    cerrar: () => {},
     resumenVisitas: () => {
       const porCiudad = {};
       let identificadas = 0;
@@ -120,5 +148,100 @@ export function createMemoryStore(datos = ejemplo()) {
       const total = Object.values(porCiudad).reduce((a, b) => a + b, 0);
       return { total, identificadas, porCiudad };
     },
+
+    // ---- Panel editorial ----
+    panelEdiciones: () => [...ediciones].sort(porFecha).map((e) => conConteo({ ...e })),
+    panelEdicion: (id) => {
+      const e = edicion(id);
+      if (!e) return null;
+      return {
+        ...e,
+        notas: notasDe(id).map(({ orden, ...n }) => notaCompleta(n)),
+        trivia: trivias
+          .filter((t) => t.edicionId === id)
+          .sort((a, b) => a.orden - b.orden)
+          .map(({ orden, ...t }) => t),
+        sopa: sopas.find((s) => s.edicionId === id) ?? null,
+      };
+    },
+    crearEdicion: ({ id, numero, titulo, publicadaEn }) => {
+      const e = { id, numero, titulo, publicadaEn, pdfUrl: '', estado: 'borrador' };
+      ediciones.push(e);
+      return { ...e };
+    },
+    actualizarEdicion: (id, cambios) => {
+      const e = edicion(id);
+      if (!e) return null;
+      Object.assign(e, cambios);
+      return { ...e };
+    },
+    borrarEdicion: (id) => {
+      const i = ediciones.findIndex((e) => e.id === id);
+      if (i < 0) return false;
+      ediciones.splice(i, 1);
+      for (let j = notas.length - 1; j >= 0; j--) {
+        if (notas[j].edicionId === id) olvidarNota(notas.splice(j, 1)[0].id);
+      }
+      trivias = trivias.filter((t) => (t.edicionId === id ? (olvidarTrivia(t.id), false) : true));
+      sopas = sopas.filter((s) => s.edicionId !== id);
+      return true;
+    },
+
+    panelNota: (id) => {
+      const n = notas.find((x) => x.id === id);
+      return n ? notaCompleta(n) : null;
+    },
+    crearNota: (edicionId, datos) => {
+      const n = { ...datos, edicionId, orden: siguiente(notasDe(edicionId)), comentarios: [] };
+      notas.push(n);
+      return notaCompleta(n);
+    },
+    actualizarNota: (id, datos) => {
+      const n = notas.find((x) => x.id === id);
+      if (!n) return null;
+      Object.assign(n, datos);
+      return notaCompleta(n);
+    },
+    borrarNota: (id) => {
+      const i = notas.findIndex((n) => n.id === id);
+      if (i < 0) return false;
+      notas.splice(i, 1);
+      olvidarNota(id);
+      return true;
+    },
+
+    panelTrivia: (id) => trivias.find((t) => t.id === id) ?? null,
+    crearTrivia: (edicionId, datos) => {
+      const t = { ...datos, edicionId, orden: siguiente(trivias.filter((x) => x.edicionId === edicionId)) };
+      trivias.push(t);
+      const { orden, ...resto } = t;
+      return resto;
+    },
+    actualizarTrivia: (id, datos) => {
+      const t = trivias.find((x) => x.id === id);
+      if (!t) return null;
+      Object.assign(t, datos);
+      const { orden, ...resto } = t;
+      return resto;
+    },
+    borrarTrivia: (id) => {
+      const antes = trivias.length;
+      trivias = trivias.filter((t) => t.id !== id);
+      olvidarTrivia(id);
+      return trivias.length < antes;
+    },
+
+    guardarSopa: (edicionId, { titulo, palabras }) => {
+      const sopa = { id: `sopa-${edicionId}`, edicionId, titulo, palabras };
+      sopas = [...sopas.filter((s) => s.edicionId !== edicionId), sopa];
+      return sopa;
+    },
+    borrarSopa: (edicionId) => {
+      const antes = sopas.length;
+      sopas = sopas.filter((s) => s.edicionId !== edicionId);
+      return sopas.length < antes;
+    },
+
+    cerrar: () => {},
   };
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readUser } from '../lib/auth.js';
 import { REACCIONES } from '../lib/store.js';
+import { esEditor } from '../lib/panel-auth.js';
 
 const TIPOS = new Set(['vista', 'pagina', 'reaccion']);
 const MAX_COMENTARIO = 500;
@@ -134,5 +135,9 @@ export default async function rutasPublicas(app, { store, config }) {
     return reply.code(201).send({ registrado: true, identificado: Boolean(evento.usuario) });
   });
 
-  app.get('/v1/metricas/visitas', async () => store.resumenVisitas());
+  // Las métricas son solo para el equipo editorial.
+  app.get('/v1/metricas/visitas', async (request, reply) => {
+    if (!esEditor(request, config.panelClave)) return reply.code(401).send({ error: 'Inicia sesión en el panel' });
+    return store.resumenVisitas();
+  });
 }

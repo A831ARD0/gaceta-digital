@@ -2,7 +2,7 @@
 
 Plataforma **open source** para publicar la revista o gaceta interna de cualquier organización: un visor hojeable propio, notas, juegos, archivo de ediciones y métricas de lectura, sin depender de servicios de pago por suscripción.
 
-> Estado: **en desarrollo**. Ya funcionan el visor (revista hojeable, notas, juegos y archivo) y la API de lecturas, comentarios, reacciones y trivia sobre PostgreSQL; ver el [plan de trabajo](docs/arquitectura.md#plan-de-trabajo).
+> Estado: **en desarrollo**. Ya funcionan el visor (revista hojeable, notas, juegos y archivo), el panel editorial para publicar ediciones y la API sobre PostgreSQL; ver el [plan de trabajo](docs/arquitectura.md#plan-de-trabajo).
 
 ## Qué resuelve
 
@@ -18,7 +18,7 @@ Plataforma **open source** para publicar la revista o gaceta interna de cualquie
 apps/
   api/      API REST (Node.js + Fastify): ediciones, eventos de lectura, token de la app móvil
   visor/    Visor hojeable web/PWA (PDF.js + StPageFlip)
-  panel/    Panel editorial: publicar, moderar, métricas
+  panel/    Panel editorial: ediciones, PDF, notas y juegos
 docs/
   arquitectura.md            Componentes, decisiones y plan
   integracion-app-movil.md   Cómo abrir la gaceta con sesión desde una app
@@ -35,18 +35,21 @@ npm install
 npm test
 npm run dev          # API en http://localhost:3000
 npm run dev:visor    # visor en http://localhost:5173 (en otra terminal)
+npm run dev:panel    # panel en http://localhost:5174 (en otra terminal)
 ```
+
+El panel necesita `PANEL_CLAVE` en la API (mínimo 12 caracteres), por ejemplo `PANEL_CLAVE=una-clave-larga npm run dev`.
 
 Sin `DATABASE_URL`, `npm run dev` guarda todo en memoria con contenido de ejemplo. Para usar PostgreSQL, define `DATABASE_URL` (ver [apps/api](apps/api/README.md#almacenamiento)).
 
-Con Docker (visor + API + PostgreSQL), el visor queda en http://localhost:8080:
+Con Docker (visor + panel + API + PostgreSQL), el visor queda en http://localhost:8080 y el panel en http://localhost:8081. Define `PANEL_CLAVE` en `.env` antes de arrancar:
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-Los datos quedan en el volumen `datos` y sobreviven a reinicios. Antes de instalarlo de verdad, cambia las claves de `.env` y pon `DATOS_EJEMPLO=false`.
+Los datos quedan en el volumen `datos` y los PDF subidos en `archivos`; ambos sobreviven a reinicios. Antes de instalarlo de verdad, cambia las claves de `.env`, pon `DATOS_EJEMPLO=false` y deja el panel (puerto 8081) solo en la red interna o detrás de una VPN.
 
 Prueba rápida:
 

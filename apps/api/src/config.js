@@ -10,6 +10,11 @@ export function loadConfig(env = process.env) {
     databaseUrl,
     // Carga la edición ficticia de ejemplo si la base está vacía. En memoria siempre se usa.
     datosEjemplo: verdadero(env.DATOS_EJEMPLO),
+    // Clave del panel editorial (mínimo 12 caracteres). Vacía: el panel queda desactivado.
+    panelClave: env.PANEL_CLAVE ?? '',
+    // Carpeta donde se guardan los PDF que sube el panel.
+    archivosDir: env.ARCHIVOS_DIR || './archivos',
+    maxPdfMb: Number(env.MAX_PDF_MB) > 0 ? Number(env.MAX_PDF_MB) : 100,
     orgName: env.ORG_NAME ?? 'Mi organización',
     pubName: env.PUB_NAME ?? 'Gaceta',
   };

@@ -12,8 +12,8 @@ export async function sembrarEjemplo(pool, datos = ejemplo()) {
     }
     for (const e of datos.ediciones) {
       await cliente.query(
-        'INSERT INTO ediciones (id, numero, titulo, publicada_en, pdf_url) VALUES ($1, $2, $3, $4, $5)',
-        [e.id, e.numero ?? null, e.titulo, e.publicadaEn, e.pdfUrl],
+        'INSERT INTO ediciones (id, numero, titulo, publicada_en, pdf_url, estado) VALUES ($1, $2, $3, $4, $5, $6)',
+        [e.id, e.numero ?? null, e.titulo, e.publicadaEn, e.pdfUrl, e.estado ?? 'publicada'],
       );
     }
     for (const [i, n] of datos.notas.entries()) {

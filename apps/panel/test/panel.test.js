@@ -1,0 +1,83 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApi, createSesion, ErrorApi } from '../src/api.js';
+import { mergeConfig, palabrasDeTexto, textoDeParrafos } from '../src/formato.js';
+
+const almacen = () => {
+  const m = new Map();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+};
+const respuesta = (status, cuerpo) => ({ status, ok: status >= 200 && status < 300, json: async () => cuerpo });
+
+test('la sesión guardada caduca sola', () => {
+  const a = almacen();
+  const s = createSesion(a);
+  s.guardar({ token: 't', expira: Math.floor(Date.now() / 1000) + 60 });
+  assert.equal(s.token, 't');
+  s.guardar({ token: 't', expira: Math.floor(Date.now() / 1000) - 1 });
+  assert.equal(s.token, null);
+});
+
+test('entra, manda el token y lo olvida si la API responde 401', async () => {
+  const sesion = createSesion(almacen());
+  const pedidas = [];
+  let caducada = false;
+  const respuestas = [
+    respuesta(200, { token: 'abc', expira: Math.floor(Date.now() / 1000) + 60 }),
+    respuesta(200, { data: [] }),
+    respuesta(401, { error: 'La sesión del panel caducó' }),
+  ];
+  const api = createApi({
+    sesion,
+    alCaducar: () => (caducada = true),
+    fetchFn: async (url, op) => {
+      pedidas.push({ url, op });
+      return respuestas.shift();
+    },
+  });
+  await api.entrar('clave');
+  assert.deepEqual(await api.ediciones(), []);
+  assert.equal(pedidas[1].op.headers.authorization, 'Bearer abc');
+  await assert.rejects(api.edicion('x/y'), (err) => err instanceof ErrorApi && err.status === 401);
+  assert.equal(pedidas[2].url, '/v1/panel/ediciones/x%2Fy');
+  assert.equal(caducada, true);
+  assert.equal(sesion.token, null);
+});
+
+test('la subida del PDF informa avance y errores del servidor', async () => {
+  const sesion = createSesion(almacen());
+  sesion.guardar({ token: 'abc', expira: Math.floor(Date.now() / 1000) + 60 });
+  const falso = (status, texto) => () => {
+    const x = {
+      upload: {},
+      cabeceras: {},
+      open: (m, u) => Object.assign(x, { m, u }),
+      setRequestHeader: (k, v) => (x.cabeceras[k] = v),
+      send: () => {
+        x.upload.onprogress({ lengthComputable: true, loaded: 5, total: 10 });
+        Object.assign(x, { status, responseText: texto });
+        x.onload();
+      },
+    };
+    return x;
+  };
+  const avances = [];
+  const bien = createApi({ sesion, xhr: falso(200, '{"pdfUrl":"/v1/archivos/ediciones/a.pdf"}') });
+  assert.equal((await bien.subirPdf('ed', {}, (p) => avances.push(p))).pdfUrl, '/v1/archivos/ediciones/a.pdf');
+  assert.deepEqual(avances, [0.5]);
+  const grande = createApi({ sesion, xhr: falso(413, '<html>Request Entity Too Large</html>') });
+  await assert.rejects(grande.subirPdf('ed', {}), /más grande/);
+});
+
+test('convierte párrafos y palabras', () => {
+  assert.equal(textoDeParrafos(['Uno', 'Dos']), 'Uno\n\nDos');
+  assert.deepEqual(palabrasDeTexto('Gaceta, equipo\nfamilia;  salud '), ['Gaceta', 'equipo', 'familia', 'salud']);
+});
+
+test('la configuración ignora colores y direcciones inválidas', () => {
+  const c = mergeConfig({ primary: 'red; x', visorUrl: 'javascript:alert(1)', orgName: ' Org ' });
+  assert.equal(c.primary, '#24527A');
+  assert.equal(c.visorUrl, '');
+  assert.equal(c.orgName, 'Org');
+  assert.equal(mergeConfig({ visorUrl: 'https://gaceta.ejemplo.org/' }).visorUrl, 'https://gaceta.ejemplo.org');
+});

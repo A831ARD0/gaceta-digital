@@ -5,6 +5,8 @@ services:
     environment:
       # Por defecto usa el contenedor db. Para una base externa, define DATABASE_URL en .env.
       DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-gaceta}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gaceta}}
+    volumes:
+      - archivos:/datos/archivos
     ports:
       - "3000:3000"
     depends_on:
@@ -21,6 +23,17 @@ services:
     # Para cambiar nombre y colores sin recompilar:
     # volumes:
     #   - ./config.json:/usr/share/nginx/html/config.json:ro
+  # Panel editorial. Publícalo solo en la red interna o detrás de una VPN.
+  panel:
+    build: ./apps/panel
+    ports:
+      - "8081:8081"
+    depends_on:
+      - api
+    restart: unless-stopped
+    # Para cambiar nombre, colores o la dirección del visor sin recompilar:
+    # volumes:
+    #   - ./config.panel.json:/usr/share/nginx/html/config.json:ro
   db:
     image: postgres:17-alpine
     environment:
@@ -37,3 +50,4 @@ services:
     restart: unless-stopped
 volumes:
   datos:
+  archivos:

@@ -14,7 +14,7 @@ export function signToken(payload, secret) {
   return `${header}.${body}.${sig}`;
 }
 
-export function verifyToken(token, secret, now = Math.floor(Date.now() / 1000)) {
+export function verifyToken(token, secret, now = Math.floor(Date.now() / 1000), { maxTtl = MAX_TTL_SECONDS } = {}) {
   if (!secret) throw new Error('APP_TOKEN_SECRET no está configurado');
   const parts = String(token ?? '').split('.');
   if (parts.length !== 3) return null;
@@ -40,7 +40,7 @@ export function verifyToken(token, secret, now = Math.floor(Date.now() / 1000)) 
   }
   if (typeof claims.sub !== 'string' || !claims.sub) return null;
   if (typeof claims.exp !== 'number' || claims.exp <= now) return null;
-  if (typeof claims.iat !== 'number' || claims.exp - claims.iat > MAX_TTL_SECONDS) return null;
+  if (typeof claims.iat !== 'number' || claims.exp - claims.iat > maxTtl) return null;
 
   return { id: claims.sub, region: claims.region ?? null };
 }

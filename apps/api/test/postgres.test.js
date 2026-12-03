@@ -1,5 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { buildApp } from '../src/app.js';
 import { signToken } from '../src/lib/token.js';
@@ -44,8 +45,24 @@ test('los datos sobreviven a un reinicio de la API', opciones, async () => {
 
 test('las migraciones se aplican una sola vez', opciones, async () => {
   await limpiar();
-  assert.deepEqual(await migrar(pool), ['001-inicial.sql']);
+  assert.deepEqual(await migrar(pool), ['001-inicial.sql', '002-panel.sql']);
   assert.deepEqual(await migrar(pool), []);
+});
+
+test('al actualizar, las ediciones que ya existían siguen publicadas', opciones, async () => {
+  await limpiar();
+  // Simula una instalación anterior al panel: solo con la primera migración.
+  const sql = await readFile(new URL('../src/db/migraciones/001-inicial.sql', import.meta.url), 'utf8');
+  await pool.query(sql);
+  await pool.query('CREATE TABLE migraciones (nombre text PRIMARY KEY, aplicada timestamptz NOT NULL DEFAULT now())');
+  await pool.query("INSERT INTO migraciones (nombre) VALUES ('001-inicial.sql')");
+  await pool.query("INSERT INTO ediciones (id, titulo, publicada_en, pdf_url) VALUES ('vieja', 'Vieja', '2026-01-01', '/x.pdf')");
+  assert.deepEqual(await migrar(pool), ['002-panel.sql']);
+  const { rows } = await pool.query("SELECT estado FROM ediciones WHERE id = 'vieja'");
+  assert.equal(rows[0].estado, 'publicada');
+  // Las nuevas nacen como borrador.
+  await pool.query("INSERT INTO ediciones (id, titulo, publicada_en) VALUES ('nueva', 'Nueva', '2027-01-01')");
+  assert.equal((await pool.query("SELECT estado FROM ediciones WHERE id = 'nueva'")).rows[0].estado, 'borrador');
 });
 
 test('la búsqueda trata % y _ como texto, no como comodines', opciones, async () => {
