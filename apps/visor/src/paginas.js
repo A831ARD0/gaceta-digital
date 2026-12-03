@@ -23,7 +23,18 @@ export function ordenDeCarga(actual, total, radio = 2) {
 }
 
 // Escala de render para que la página se vea nítida sin gastar memoria de más.
-export function escalaRender(anchoPdf, anchoPantalla, dpr = 1) {
-  const objetivo = Math.min(Math.max(anchoPantalla, 320), 1000) * Math.min(dpr, 2);
+// `maxPx` limita el ancho final en píxeles (memoria del celular).
+export function escalaRender(anchoPdf, anchoPantalla, dpr = 1, maxPx = 2000) {
+  const objetivo = Math.min(Math.max(anchoPantalla, 320) * Math.min(dpr, 2), maxPx);
   return objetivo / anchoPdf;
+}
+
+// Ancho redondeado para reutilizar renders cercanos en lugar de repetirlos.
+export const cubeta = (px) => Math.ceil(px / 250) * 250;
+
+// Índices de páginas visibles a partir de las clases que pone StPageFlip.
+export function visibles(clasesYDisplay) {
+  return clasesYDisplay
+    .map((p, i) => (p.display !== 'none' && /--(left|right)/.test(p.clase) ? i : -1))
+    .filter((i) => i >= 0);
 }

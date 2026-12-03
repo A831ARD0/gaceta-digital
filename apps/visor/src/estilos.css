@@ -58,6 +58,9 @@ body {
 
 .escenario {
   position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -77,11 +80,23 @@ body {
   opacity: .85;
 }
 
-.libro {
+.marco {
   width: 100%;
   max-width: min(1200px, calc((100dvh - 150px) * 1.55));
   margin: 0 auto;
 }
+
+.lienzo {
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.lienzo.animando { transition: transform .25s ease; }
+
+.marco.ampliado { cursor: grab; }
+.marco.ampliado:active { cursor: grabbing; }
+
+.libro { width: 100%; }
 
 .pagina {
   background: #fff;
@@ -143,6 +158,13 @@ body {
   cursor: pointer;
 }
 
+.controles button.secundario[aria-pressed="true"] {
+  background: var(--texto-claro);
+  color: var(--fondo);
+}
+
+.controles button svg { display: block; margin: auto; }
+
 .controles button.secundario {
   background: transparent;
   color: var(--texto-claro);
@@ -163,5 +185,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pagina img { transition: none; }
+  .pagina img,
+  .lienzo.animando { transition: none; }
 }

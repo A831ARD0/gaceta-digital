@@ -19,7 +19,8 @@
     </label>
   </header>
 
-  <main class="escenario" data-escenario>
+  <main class="escenario" data-escenario aria-describedby="ayuda-zoom">
+    <p id="ayuda-zoom" class="sr">Doble toque o pellizco para acercar. Con zoom, arrastra para mover la vista.</p>
     <p class="estado" data-estado role="status">Cargando edición…</p>
   </main>
 
@@ -27,6 +28,9 @@
     <button type="button" data-anterior aria-label="Página anterior">‹</button>
     <span class="contador" data-contador aria-live="polite"></span>
     <button type="button" data-siguiente aria-label="Página siguiente">›</button>
+    <button type="button" class="secundario" data-zoom aria-label="Acercar" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path data-mas d="M10.5 7.5v6M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
     <button type="button" class="secundario" data-pantalla aria-label="Pantalla completa">⤢</button>
   </nav>
 

@@ -6,6 +6,7 @@ Aplicación web que muestra la edición en PDF como revista: páginas que se vol
 - Efecto de hoja: [StPageFlip](https://github.com/Nodlik/StPageFlip) (MIT).
 - En celular muestra una página a la vez; en pantallas anchas, dos páginas como revista abierta.
 - Carga primero la página visible y sus vecinas; el resto se carga en segundo plano.
+- **Zoom** para leer texto chico: pellizco con dos dedos, doble toque (o doble clic), botón de lupa, Ctrl + rueda o pellizco del trackpad, y teclas `+` / `-` / `Esc`. Con zoom se arrastra para mover la vista y las páginas visibles se vuelven a dibujar con más resolución; al cambiar de página se regresa a la vista completa.
 - No pide cuenta. Si se abre desde la app móvil con un token, las lecturas quedan identificadas (ver [docs/integracion-app-movil.md](../../docs/integracion-app-movil.md)).
 
 ## Desarrollo
@@ -40,8 +41,11 @@ npm run ejemplo -w @gaceta/visor
 
 - `/?edicion=<id>` abre una edición concreta; sin parámetro abre la más reciente.
 
+## Gestos
+
+StPageFlip se configura con `useMouseEvents: false` y `src/gestos.js` maneja los punteros: con un dedo reenvía el arrastre a StPageFlip (mantiene el efecto de hoja), con dos dedos hace zoom, y con zoom un dedo mueve la vista. La matemática del zoom está en `src/zoom.js` y tiene pruebas.
+
 ## Pendiente
 
-- Zoom con pellizco y doble toque.
 - Notas, juegos y archivo (pantallas del prototipo).
 - Modo sin conexión (PWA).

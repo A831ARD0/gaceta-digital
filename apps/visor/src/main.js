@@ -36,6 +36,7 @@ async function abrir(edicion) {
   libro?.destruir();
   libro = null;
   controles.hidden = true;
+  actualizarBotonZoom(false);
 
   const url = new URL(location.href);
   url.searchParams.set('edicion', edicion.id);
@@ -43,6 +44,7 @@ async function abrir(edicion) {
 
   try {
     libro = await crearLibro($('[data-escenario]'), edicion.pdfUrl, {
+      onZoom: ({ ampliado }) => actualizarBotonZoom(ampliado),
       onPagina: ({ indice, texto }) => {
         $('[data-contador]').textContent = texto;
         if (indice > 0) api.evento({ tipo: 'pagina', edicionId: edicionActual.id, pagina: indice + 1 });
@@ -57,12 +59,22 @@ async function abrir(edicion) {
   }
 }
 
+const botonZoom = $('[data-zoom]');
+function actualizarBotonZoom(ampliado) {
+  botonZoom.setAttribute('aria-pressed', String(ampliado));
+  botonZoom.setAttribute('aria-label', ampliado ? 'Alejar' : 'Acercar');
+  botonZoom.querySelector('[data-mas]').setAttribute('d', ampliado ? 'M7.5 10.5h6' : 'M10.5 7.5v6M7.5 10.5h6');
+}
+botonZoom.addEventListener('click', () => libro?.zoom.alternar());
+
 $('[data-anterior]').addEventListener('click', () => libro?.anterior());
 $('[data-siguiente]').addEventListener('click', () => libro?.siguiente());
 document.addEventListener('keydown', (ev) => {
   if (ev.target instanceof HTMLSelectElement) return;
   if (ev.key === 'ArrowRight') libro?.siguiente();
   if (ev.key === 'ArrowLeft') libro?.anterior();
+  if (ev.key === '+' || ev.key === '=') libro?.zoom.acercar();
+  if (ev.key === '-' || ev.key === 'Escape' || ev.key === '0') libro?.zoom.restablecer();
 });
 
 const botonPantalla = $('[data-pantalla]');
