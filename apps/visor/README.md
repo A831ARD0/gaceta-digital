@@ -60,6 +60,10 @@ El visor usa rutas reales (el fragmento `#` queda reservado para el token):
 
 El servidor debe responder `index.html` en cualquier ruta (el `nginx.conf` incluido ya lo hace).
 
+## Comentarios
+
+Con sesión, el lector ve los comentarios publicados y los suyos que esperan revisión (marcados «En revisión»). Puede reportar los comentarios de otros; el equipo editorial los revisa en el panel.
+
 ## Gestos
 
 StPageFlip se configura con `useMouseEvents: false` y `src/gestos.js` maneja los punteros: con un dedo reenvía el arrastre a StPageFlip (mantiene el efecto de hoja), con dos dedos hace zoom, y con zoom un dedo mueve la vista. La matemática del zoom está en `src/zoom.js` y tiene pruebas.
@@ -67,6 +71,5 @@ StPageFlip se configura con `useMouseEvents: false` y `src/gestos.js` maneja los
 ## Pendiente
 
 - Modo sin conexión (PWA).
-- Moderación de comentarios (hoy se publican al enviarse).
 - Nombres de los autores de comentarios (hoy se muestra el identificador del token; vendrá del directorio de personal).
 - La sesión vive en memoria: al recargar la página se pierde hasta que la app mande otro token.

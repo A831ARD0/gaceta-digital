@@ -30,6 +30,7 @@ export function createApi({ base = '', sesion, fetchFn = (...a) => fetch(...a) }
     nota: (id) => pedir(`/v1/notas/${ruta(id)}`),
     comentarios: async (id) => (await pedir(`/v1/notas/${ruta(id)}/comentarios`)).data,
     comentar: (id, texto) => pedir(`/v1/notas/${ruta(id)}/comentarios`, { method: 'POST', body: { texto } }),
+    reportar: (comentarioId) => pedir(`/v1/comentarios/${ruta(comentarioId)}/reportes`, { method: 'POST' }),
     reaccionar: (id, tipo) => pedir(`/v1/notas/${ruta(id)}/reacciones`, { method: 'POST', body: { tipo } }),
     juegos: (edicionId) => pedir(`/v1/ediciones/${ruta(edicionId)}/juegos`),
     responder: (triviaId, opcion) =>

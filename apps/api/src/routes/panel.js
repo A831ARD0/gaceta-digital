@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { clavePanelValida, claveCorrecta, emitirSesion, esEditor } from '../lib/panel-auth.js';
 import { guardarPdf, borrarPdf, ErrorArchivo } from '../lib/archivos.js';
+import { FILTROS_MODERACION } from '../lib/store.js';
 import {
   ErrorValidacion,
   validar,
@@ -14,6 +15,7 @@ import {
 } from '../lib/validar.js';
 
 const MAX_FALLOS = 10;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VENTANA_FALLOS_MS = 15 * 60 * 1000;
 
 const REGLAS_EDICION = {
@@ -189,6 +191,19 @@ export default async function rutasPanel(app, { store, config }) {
       ? reply.code(204).send()
       : reply.code(404).send({ error: 'Pregunta no encontrada' }),
   );
+
+  // ---- Moderación de comentarios ----
+  app.get('/v1/panel/comentarios', async (request) => {
+    const filtro = FILTROS_MODERACION.includes(request.query?.filtro) ? request.query.filtro : 'revisar';
+    const [data, conteo] = await Promise.all([store.panelComentarios(filtro), store.conteoModeracion()]);
+    return { data, conteo, filtro, moderacion: config.moderacion ?? 'posterior' };
+  });
+
+  app.patch('/v1/panel/comentarios/:id', async (request, reply) => {
+    const { estado } = validar(request.body, { estado: unoDe('estado', ['publicado', 'oculto']) });
+    const comentario = UUID.test(request.params.id) ? await store.moderarComentario(request.params.id, estado) : null;
+    return comentario ?? reply.code(404).send({ error: 'Comentario no encontrado' });
+  });
 
   // ---- Sopa de letras (una por edición) ----
   app.put('/v1/panel/ediciones/:id/sopa', async (request, reply) => {

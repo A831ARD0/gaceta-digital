@@ -1,8 +1,18 @@
 import { REACCIONES, PUNTOS_TRIVIA } from './store.js';
 
+const LIMITE_MODERACION = 200;
+
 const EDICION = `e.id, e.numero, e.titulo, to_char(e.publicada_en, 'YYYY-MM-DD') AS "publicadaEn", e.pdf_url AS "pdfUrl"`;
 const NOTA = `n.id, n.edicion_id AS "edicionId", n.pagina, n.seccion, n.titulo, n.region, n.resumen`;
-const TOTAL = `(SELECT count(*)::int FROM comentarios c WHERE c.nota_id = n.id) AS "totalComentarios"`;
+const TOTAL = `(SELECT count(*)::int FROM comentarios c WHERE c.nota_id = n.id AND c.estado = 'publicado') AS "totalComentarios"`;
+const COMENTARIO = `c.id, c.autor, c.texto, c.fecha, c.estado`;
+const N_REPORTES = `(SELECT count(*)::int FROM reportes r WHERE r.comentario_id = c.id)`;
+const FILTRO_MODERACION = {
+  revisar: `c.estado = 'pendiente' OR EXISTS (SELECT 1 FROM reportes r WHERE r.comentario_id = c.id)`,
+  ocultos: `c.estado = 'oculto'`,
+  publicados: `c.estado = 'publicado'`,
+  todos: 'true',
+};
 const CONTEO = `(SELECT count(*)::int FROM notas n WHERE n.edicion_id = e.id) AS notas`;
 const TRIVIA = `t.id, t.edicion_id AS "edicionId", t.pregunta, t.opciones, t.correcta`;
 const SOPA = `id, edicion_id AS "edicionId", titulo, palabras`;
@@ -90,14 +100,38 @@ export function createPgStore(pool) {
       );
     },
 
-    listComentarios: (notaId) =>
-      todos(`SELECT id, autor, texto, fecha FROM comentarios WHERE nota_id = $1 ORDER BY fecha, id`, [notaId]),
-    addComentario: (notaId, { id, autor, texto, fecha }) =>
-      uno(
-        `INSERT INTO comentarios (id, nota_id, autor, texto, fecha) VALUES ($1, $2, $3, $4, $5)
-         RETURNING id, autor, texto, fecha`,
-        [id, notaId, autor, texto, fecha],
+    // Publicados, más los del propio lector que esperan revisión.
+    listComentarios: (notaId, usuarioId) =>
+      todos(
+        `SELECT ${COMENTARIO} FROM comentarios c
+          WHERE c.nota_id = $1 AND (c.estado = 'publicado' OR (c.estado = 'pendiente' AND c.autor = $2))
+          ORDER BY c.fecha, c.id`,
+        [notaId, usuarioId ?? null],
       ),
+    addComentario: (notaId, { id, autor, texto, fecha, estado = 'publicado' }) =>
+      uno(
+        `INSERT INTO comentarios AS c (id, nota_id, autor, texto, fecha, estado) VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING ${COMENTARIO}`,
+        [id, notaId, autor, texto, fecha, estado],
+      ),
+    getComentario: (id) =>
+      uno(
+        `SELECT ${COMENTARIO}, c.nota_id AS "notaId" FROM comentarios c
+           JOIN notas n ON n.id = c.nota_id JOIN ediciones e ON e.id = n.edicion_id
+          WHERE c.id = $1 AND ${PUBLICADA}`,
+        [id],
+      ),
+    async reportarComentario(id, usuarioId, umbral) {
+      await pool.query('INSERT INTO reportes (comentario_id, usuario) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, usuarioId]);
+      // Se oculta en la misma sentencia que cuenta, para que dos reportes simultáneos no se pierdan.
+      return uno(
+        `UPDATE comentarios c SET estado = CASE
+            WHEN $2 > 0 AND c.estado = 'publicado' AND ${N_REPORTES} >= $2 THEN 'oculto' ELSE c.estado END
+          WHERE c.id = $1
+          RETURNING c.estado, ${N_REPORTES} AS reportes`,
+        [id, umbral],
+      );
+    },
 
     reacciones,
     async alternarReaccion(notaId, tipo, usuarioId) {
@@ -174,6 +208,42 @@ export function createPgStore(pool) {
     },
 
     // ---- Panel editorial ----
+    panelComentarios: (filtro = 'revisar') =>
+      todos(
+        `SELECT ${COMENTARIO}, c.moderado_en AS "moderadoEn", ${N_REPORTES} AS reportes,
+                n.id AS "notaId", n.titulo AS nota, e.id AS "edicionId", e.titulo AS edicion
+           FROM comentarios c JOIN notas n ON n.id = c.nota_id JOIN ediciones e ON e.id = n.edicion_id
+          WHERE ${FILTRO_MODERACION[filtro] ?? FILTRO_MODERACION.revisar}
+          ORDER BY c.fecha DESC, c.id DESC
+          LIMIT ${LIMITE_MODERACION}`,
+      ),
+    conteoModeracion: () =>
+      uno(
+        `SELECT count(*) FILTER (WHERE estado = 'pendiente')::int AS pendientes,
+                count(*) FILTER (WHERE estado <> 'pendiente' AND EXISTS (SELECT 1 FROM reportes r WHERE r.comentario_id = c.id))::int AS reportados
+           FROM comentarios c`,
+      ),
+    // Revisar un comentario resuelve sus reportes.
+    async moderarComentario(id, estado) {
+      const cliente = await pool.connect();
+      try {
+        await cliente.query('BEGIN');
+        const { rows } = await cliente.query(
+          `UPDATE comentarios c SET estado = $2, moderado_en = now() WHERE c.id = $1
+           RETURNING ${COMENTARIO}, c.moderado_en AS "moderadoEn", c.nota_id AS "notaId"`,
+          [id, estado],
+        );
+        if (rows[0]) await cliente.query('DELETE FROM reportes WHERE comentario_id = $1', [id]);
+        await cliente.query('COMMIT');
+        return rows[0] ? { ...rows[0], reportes: 0 } : null;
+      } catch (err) {
+        await cliente.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        cliente.release();
+      }
+    },
+
     panelEdiciones: () =>
       todos(`SELECT ${EDICION}, e.estado, ${CONTEO} FROM ediciones e ORDER BY e.publicada_en DESC, e.id DESC`),
     async panelEdicion(id) {

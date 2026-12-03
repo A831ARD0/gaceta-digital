@@ -24,8 +24,8 @@ export async function sembrarEjemplo(pool, datos = ejemplo()) {
       );
       for (const c of n.comentarios ?? []) {
         await cliente.query(
-          'INSERT INTO comentarios (id, nota_id, autor, texto, fecha) VALUES (gen_random_uuid(), $1, $2, $3, $4)',
-          [n.id, c.autor, c.texto, c.fecha ?? new Date().toISOString()],
+          'INSERT INTO comentarios (id, nota_id, autor, texto, fecha) VALUES (coalesce($5::uuid, gen_random_uuid()), $1, $2, $3, $4)',
+          [n.id, c.autor, c.texto, c.fecha ?? new Date().toISOString(), c.id ?? null],
         );
       }
     }

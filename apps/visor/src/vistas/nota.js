@@ -85,11 +85,35 @@ export function montar(contenedor, { api, config, usuario }, { id }) {
       }
     }
 
-    const comentario = (c) =>
-      h('li', { class: 'tarjeta comentario' },
-        h('div', { class: 'autor' }, c.autor === usuario?.id ? 'Tú' : c.autor, h('time', { datetime: c.fecha }, c.fecha ? hora(c.fecha) : '')),
+    function comentario(c) {
+      const mio = c.autor === usuario?.id;
+      const pie = h('div', { class: 'pie-comentario' });
+      if (c.estado === 'pendiente') {
+        pie.append(h('span', { class: 'en-revision' }, 'En revisión · solo tú lo ves'));
+      } else if (!mio) {
+        const boton = h('button', {
+          type: 'button',
+          class: 'reportar',
+          onclick: async () => {
+            if (!window.confirm('¿Reportar este comentario para que el equipo editorial lo revise?')) return;
+            boton.disabled = true;
+            try {
+              await api.reportar(c.id);
+              pie.replaceChildren(h('span', { class: 'pista' }, 'Gracias, lo revisaremos.'));
+            } catch (err) {
+              boton.disabled = false;
+              pie.append(h('span', { class: 'pista' }, err.status === 401 ? ' Tu sesión venció.' : ' No se pudo reportar.'));
+            }
+          },
+        }, 'Reportar');
+        pie.append(boton);
+      }
+      return h('li', { class: `tarjeta comentario${c.estado === 'pendiente' ? ' pendiente' : ''}` },
+        h('div', { class: 'autor' }, mio ? 'Tú' : c.autor, h('time', { datetime: c.fecha }, c.fecha ? hora(c.fecha) : '')),
         h('p', {}, c.texto),
+        pie,
       );
+    }
 
     function formulario(ul) {
       const campo = h('textarea', { id: 'nuevo-comentario', rows: 2, maxlength: 500, required: true, placeholder: 'Felicita o comenta…' });
@@ -106,9 +130,13 @@ export function montar(contenedor, { api, config, usuario }, { id }) {
             const nuevo = await api.comentar(nota.id, texto);
             ul.append(comentario(nuevo));
             campo.value = '';
-            nota.totalComentarios++;
-            tituloComentarios.textContent = `Comentarios (${nota.totalComentarios})`;
-            estado.textContent = 'Comentario publicado.';
+            if (nuevo.estado === 'pendiente') {
+              estado.textContent = 'Recibimos tu comentario. Se publicará cuando el equipo editorial lo revise.';
+            } else {
+              nota.totalComentarios++;
+              tituloComentarios.textContent = `Comentarios (${nota.totalComentarios})`;
+              estado.textContent = 'Comentario publicado.';
+            }
           } catch (err) {
             estado.textContent = err.status === 401 ? 'Tu sesión venció; vuelve a entrar para comentar.' : (err.message || 'No se pudo publicar.');
           } finally {

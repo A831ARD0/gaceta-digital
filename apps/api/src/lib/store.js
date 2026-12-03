@@ -2,6 +2,8 @@ import { ejemplo } from './ejemplo.js';
 
 export const REACCIONES = Object.freeze(['me-gusta', 'felicidades', 'me-inspira']);
 export const PUNTOS_TRIVIA = 10;
+export const FILTROS_MODERACION = Object.freeze(['revisar', 'ocultos', 'publicados', 'todos']);
+const LIMITE_MODERACION = 200;
 
 const normalizar = (texto) =>
   String(texto ?? '')
@@ -15,7 +17,12 @@ const porFecha = (a, b) => b.publicadaEn.localeCompare(a.publicadaEn) || b.id.lo
 // Lo público solo ve ediciones publicadas; los métodos panel* ven también los borradores.
 export function createMemoryStore(datos = ejemplo()) {
   const ediciones = datos.ediciones.map((e) => ({ estado: 'publicada', numero: null, ...e }));
-  const notas = datos.notas.map((n, i) => ({ orden: i, comentarios: [], ...n }));
+  const notas = datos.notas.map((n, i) => ({
+    orden: i,
+    ...n,
+    comentarios: (n.comentarios ?? []).map((c) => ({ estado: 'publicado', moderadoEn: null, ...c })),
+  }));
+  const reportes = new Map(); // comentarioId -> Set(usuarioId)
   let trivias = datos.trivias.map((t, i) => ({ orden: i, ...t }));
   let sopas = [...datos.sopas];
   const eventos = [];
@@ -40,8 +47,18 @@ export function createMemoryStore(datos = ejemplo()) {
     return { conteo, mias };
   };
 
-  const resumenNota = ({ comentarios, cuerpo, orden, ...n }) => ({ ...n, totalComentarios: comentarios.length });
-  const notaCompleta = ({ comentarios, ...n }) => ({ ...n, totalComentarios: comentarios.length });
+  // Los conteos públicos solo cuentan comentarios publicados.
+  const publicados = (comentarios) => comentarios.filter((c) => c.estado === 'publicado').length;
+  const resumenNota = ({ comentarios, cuerpo, orden, ...n }) => ({ ...n, totalComentarios: publicados(comentarios) });
+  const notaCompleta = ({ comentarios, ...n }) => ({ ...n, totalComentarios: publicados(comentarios) });
+  const vistaComentario = ({ id, autor, texto, fecha, estado }) => ({ id, autor, texto, fecha, estado });
+  const buscarComentario = (id) => {
+    for (const nota of notas) {
+      const c = nota.comentarios.find((x) => x.id === id);
+      if (c) return { c, nota };
+    }
+    return null;
+  };
   const vistaEdicion = ({ estado, ...e }) => e;
   const conConteo = (e) => ({ ...e, notas: notas.filter((n) => n.edicionId === e.id).length });
   const olvidarNota = (id) => reacciones.delete(id);
@@ -61,7 +78,11 @@ export function createMemoryStore(datos = ejemplo()) {
       const { orden, ...resto } = notaCompleta(n);
       return resto;
     },
-    listComentarios: (notaId) => [...(notas.find((n) => n.id === notaId)?.comentarios ?? [])],
+    // Publicados, más los del propio lector que esperan revisión.
+    listComentarios: (notaId, usuarioId) =>
+      (notas.find((n) => n.id === notaId)?.comentarios ?? [])
+        .filter((c) => c.estado === 'publicado' || (c.estado === 'pendiente' && usuarioId && c.autor === usuarioId))
+        .map(vistaComentario),
     buscarNotas: (consulta) => {
       const q = normalizar(consulta).trim();
       if (!q) return [];
@@ -74,9 +95,24 @@ export function createMemoryStore(datos = ejemplo()) {
         .map(({ n, e }) => ({ ...resumenNota(n), edicion: e.titulo }));
     },
 
-    addComentario: (notaId, comentario) => {
-      notas.find((n) => n.id === notaId).comentarios.push(comentario);
-      return comentario;
+    addComentario: (notaId, { id, autor, texto, fecha, estado = 'publicado' }) => {
+      const c = { id, autor, texto, fecha, estado, moderadoEn: null };
+      notas.find((n) => n.id === notaId).comentarios.push(c);
+      return vistaComentario(c);
+    },
+    // Comentario visible al público (de una edición publicada), o null.
+    getComentario: (id) => {
+      const r = buscarComentario(id);
+      if (!r || !publicada(r.nota.edicionId)) return null;
+      return { ...vistaComentario(r.c), notaId: r.nota.id };
+    },
+    reportarComentario: (id, usuarioId, umbral) => {
+      const { c } = buscarComentario(id);
+      if (!reportes.has(id)) reportes.set(id, new Set());
+      const quienes = reportes.get(id);
+      quienes.add(usuarioId);
+      if (umbral > 0 && quienes.size >= umbral && c.estado === 'publicado') c.estado = 'oculto';
+      return { reportes: quienes.size, estado: c.estado };
     },
 
     reacciones: conteoReacciones,
@@ -150,6 +186,52 @@ export function createMemoryStore(datos = ejemplo()) {
     },
 
     // ---- Panel editorial ----
+    panelComentarios: (filtro = 'revisar') => {
+      const lista = [];
+      for (const nota of notas) {
+        const e = edicion(nota.edicionId);
+        for (const c of nota.comentarios) {
+          const n = reportes.get(c.id)?.size ?? 0;
+          const entra =
+            filtro === 'todos' ||
+            (filtro === 'revisar' && (c.estado === 'pendiente' || n > 0)) ||
+            (filtro === 'ocultos' && c.estado === 'oculto') ||
+            (filtro === 'publicados' && c.estado === 'publicado');
+          if (!entra) continue;
+          lista.push({
+            ...vistaComentario(c),
+            moderadoEn: c.moderadoEn,
+            reportes: n,
+            notaId: nota.id,
+            nota: nota.titulo,
+            edicionId: e?.id ?? null,
+            edicion: e?.titulo ?? null,
+          });
+        }
+      }
+      return lista.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id)).slice(0, LIMITE_MODERACION);
+    },
+    conteoModeracion: () => {
+      let pendientes = 0;
+      let reportados = 0;
+      for (const nota of notas) {
+        for (const c of nota.comentarios) {
+          if (c.estado === 'pendiente') pendientes++;
+          else if (reportes.get(c.id)?.size) reportados++;
+        }
+      }
+      return { pendientes, reportados };
+    },
+    // Revisar un comentario resuelve sus reportes.
+    moderarComentario: (id, estado) => {
+      const r = buscarComentario(id);
+      if (!r) return null;
+      r.c.estado = estado;
+      r.c.moderadoEn = new Date().toISOString();
+      reportes.delete(id);
+      return { ...vistaComentario(r.c), moderadoEn: r.c.moderadoEn, reportes: 0, notaId: r.nota.id };
+    },
+
     panelEdiciones: () => [...ediciones].sort(porFecha).map((e) => conConteo({ ...e })),
     panelEdicion: (id) => {
       const e = edicion(id);

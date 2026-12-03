@@ -205,6 +205,43 @@ paths:
       responses:
         '200': { description: PDF, content: { application/pdf: {} } }
         '404': { description: No existe }
+  /v1/comentarios/{id}/reportes:
+    post:
+      summary: Reportar un comentario ajeno (una vez por lector)
+      security: [ { tokenApp: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Reportado }
+        '400': { description: Es un comentario propio }
+        '401': { description: Requiere sesión }
+        '404': { description: No existe o no está publicado }
+  /v1/panel/comentarios:
+    get:
+      summary: Cola de moderación
+      security: [ { sesionPanel: [] } ]
+      parameters:
+        - { name: filtro, in: query, schema: { type: string, enum: [revisar, ocultos, publicados, todos], default: revisar } }
+      responses:
+        '200': { description: 'Comentarios (máximo 200), conteo { pendientes, reportados } y modo de moderación' }
+  /v1/panel/comentarios/{id}:
+    patch:
+      summary: Publicar u ocultar un comentario; resuelve sus reportes
+      security: [ { sesionPanel: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [publicado, oculto] }
+      responses:
+        '200': { description: Comentario moderado }
+        '404': { description: No existe }
   /v1/panel/sesion:
     post:
       summary: Entrar al panel editorial

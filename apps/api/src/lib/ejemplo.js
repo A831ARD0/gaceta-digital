@@ -36,7 +36,7 @@ export function ejemplo() {
       {
         ...nota('mensaje-editorial', 'ed-001', 2, 'Editorial', 'Mensaje editorial', 'Toda la organización',
           'Bienvenida a esta edición de ejemplo y lo que encontrarás en ella.'),
-        comentarios: [{ id: 'c-1', autor: 'usuario-1', texto: 'Comentario de ejemplo', fecha: '2026-12-01T15:00:00.000Z' }],
+        comentarios: [{ id: '00000000-0000-4000-8000-000000000001', autor: 'usuario-1', texto: 'Comentario de ejemplo', fecha: '2026-12-01T15:00:00.000Z' }],
       },
       nota('aperturas', 'ed-001', 5, 'Aperturas', 'Nuevos espacios del periodo', 'Toda la organización',
         'Las oficinas y sucursales que abrieron sus puertas este mes.'),

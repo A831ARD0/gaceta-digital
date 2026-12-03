@@ -5,6 +5,7 @@ import { esEditor } from '../lib/panel-auth.js';
 
 const TIPOS = new Set(['vista', 'pagina', 'reaccion']);
 const MAX_COMENTARIO = 500;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function rutasPublicas(app, { store, config }) {
   const usuarioDe = (request) => readUser(request, config.appTokenSecret);
@@ -47,10 +48,11 @@ export default async function rutasPublicas(app, { store, config }) {
   });
 
   app.get('/v1/notas/:id/comentarios', async (request, reply) => {
-    if (!usuarioDe(request)) return reply.code(401).send({ error: 'Inicia sesión para ver los comentarios' });
+    const usuario = usuarioDe(request);
+    if (!usuario) return reply.code(401).send({ error: 'Inicia sesión para ver los comentarios' });
     const nota = await store.getNota(request.params.id);
     if (!nota) return noEncontrada(reply);
-    return { data: await store.listComentarios(nota.id) };
+    return { data: await store.listComentarios(nota.id, usuario.id) };
   });
 
   app.post('/v1/notas/:id/comentarios', async (request, reply) => {
@@ -67,8 +69,23 @@ export default async function rutasPublicas(app, { store, config }) {
       autor: usuario.id,
       texto,
       fecha: new Date().toISOString(),
+      // Con moderación previa el comentario espera la aprobación del panel.
+      estado: config.moderacion === 'previa' ? 'pendiente' : 'publicado',
     });
     return reply.code(201).send(comentario);
+  });
+
+  // Un lector reporta un comentario ajeno. Con suficientes reportes se oculta hasta que el panel lo revise.
+  app.post('/v1/comentarios/:id/reportes', async (request, reply) => {
+    const usuario = usuarioDe(request);
+    if (!usuario) return reply.code(401).send({ error: 'Inicia sesión para reportar' });
+    if (!UUID.test(request.params.id)) return noEncontrada(reply, 'Comentario');
+    const comentario = await store.getComentario(request.params.id);
+    if (!comentario || comentario.estado !== 'publicado') return noEncontrada(reply, 'Comentario');
+    if (comentario.autor === usuario.id) return reply.code(400).send({ error: 'No puedes reportar tu propio comentario' });
+    const umbral = config.reportesParaOcultar ?? 3;
+    await store.reportarComentario(comentario.id, usuario.id, umbral);
+    return { reportado: true };
   });
 
   // Alterna la reacción del lector (la pone o la quita).

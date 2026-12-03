@@ -13,6 +13,7 @@ API REST de Gaceta Digital (Node.js + Fastify). Contrato completo en [`docs/api/
 | GET | `/v1/notas/:id` | no (conteos de comentarios y reacciones) |
 | GET / POST | `/v1/notas/:id/comentarios` | sí |
 | POST | `/v1/notas/:id/reacciones` | sí |
+| POST | `/v1/comentarios/:id/reportes` | sí (no el propio) |
 | POST | `/v1/juegos/trivia/:id/respuesta` | no (con sesión suma puntos a la región) |
 | GET | `/v1/juegos/ranking` | no |
 | POST | `/v1/eventos` | no para `vista`/`pagina`; sí para `reaccion` |
@@ -34,8 +35,16 @@ Todas requieren la sesión del panel (`Authorization: Bearer <token>`), que se o
 | POST | `/v1/panel/ediciones/:id/trivias` | Agrega una pregunta |
 | PATCH / DELETE | `/v1/panel/trivias/:id` | Edita / borra una pregunta |
 | PUT / DELETE | `/v1/panel/ediciones/:id/sopa` | Guarda / quita la sopa de letras |
+| GET | `/v1/panel/comentarios?filtro=` | Cola de moderación (`revisar`, `ocultos`, `publicados`, `todos`) con conteo de pendientes y reportados |
+| PATCH | `/v1/panel/comentarios/:id` | `{ "estado": "publicado" \| "oculto" }`; resuelve sus reportes |
 
 Las ediciones nacen como **borrador**: no aparecen en ninguna ruta pública (ni sus notas, búsquedas o juegos) hasta publicarlas, y para publicar hace falta el PDF. Para borrar una edición publicada, primero se pasa a borrador.
+
+### Moderación de comentarios
+
+- `MODERACION=posterior` (por defecto): los comentarios se publican al enviarse. `MODERACION=previa`: esperan la aprobación del panel; mientras tanto solo su autor los ve, marcados como pendientes, y no cuentan en `totalComentarios`.
+- Cada lector puede reportar una vez un comentario ajeno. Al llegar a `REPORTES_PARA_OCULTAR` reportes (3 por defecto; 0 lo desactiva) el comentario se oculta hasta que el panel lo revise.
+- Los comentarios ocultos no se ven en ninguna ruta pública, ni para su autor.
 
 Los PDF se guardan en `ARCHIVOS_DIR` (por defecto `./archivos`; en Docker, el volumen `archivos`) con un nombre aleatorio, y se borran al reemplazarlos o al borrar la edición.
 
@@ -44,7 +53,7 @@ Los PDF se guardan en `ARCHIVOS_DIR` (por defecto `./archivos`; en Docker, el vo
 - **Con `DATABASE_URL`**: PostgreSQL. Al arrancar aplica las migraciones de `src/db/migraciones/` que falten, en orden y cada una en su transacción (un candado evita que dos réplicas migren a la vez). Con `DATOS_EJEMPLO=true` carga la edición ficticia si la base no tiene ediciones.
 - **Sin `DATABASE_URL`**: memoria, con el contenido de ejemplo. Solo para desarrollo; todo se pierde al reiniciar.
 
-Para cambiar el esquema, agrega un archivo nuevo (`003-...sql`); nunca edites una migración ya publicada.
+Para cambiar el esquema, agrega un archivo nuevo (`004-...sql`); nunca edites una migración ya publicada.
 
 La búsqueda usa la extensión `unaccent` de PostgreSQL (incluida en la imagen oficial; la migración la crea).
 

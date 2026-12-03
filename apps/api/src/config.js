@@ -1,5 +1,7 @@
 const verdadero = (v) => ['1', 'true', 'si', 'sí', 'yes'].includes(String(v ?? '').trim().toLowerCase());
 
+const enteroNoNegativo = (v, defecto) => (/^\d+$/.test(String(v ?? '').trim()) ? Number(v) : defecto);
+
 export function loadConfig(env = process.env) {
   const databaseUrl = env.DATABASE_URL ?? '';
   return {
@@ -15,6 +17,10 @@ export function loadConfig(env = process.env) {
     // Carpeta donde se guardan los PDF que sube el panel.
     archivosDir: env.ARCHIVOS_DIR || './archivos',
     maxPdfMb: Number(env.MAX_PDF_MB) > 0 ? Number(env.MAX_PDF_MB) : 100,
+    // Moderación de comentarios: 'posterior' (se publican al enviarse) o 'previa' (esperan aprobación).
+    moderacion: env.MODERACION === 'previa' ? 'previa' : 'posterior',
+    // Reportes de lectores que ocultan un comentario hasta revisarlo (0 = nunca automático).
+    reportesParaOcultar: enteroNoNegativo(env.REPORTES_PARA_OCULTAR, 3),
     orgName: env.ORG_NAME ?? 'Mi organización',
     pubName: env.PUB_NAME ?? 'Gaceta',
   };

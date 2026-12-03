@@ -9,6 +9,10 @@ Panel editorial de Gaceta Digital: crea ediciones, sube el PDF, captura notas, t
 3. **Notas, trivia y sopa:** se pueden agregar, editar y borrar en cualquier momento, también con la edición publicada.
 4. **Publicar:** la edición aparece en el visor. Para quitarla, pásala a borrador; solo los borradores se pueden borrar.
 
+## Comentarios
+
+La pestaña **Comentarios** reúne lo que espera revisión: comentarios pendientes (con `MODERACION=previa` en la API) y los reportados por lectores. Desde ahí se aprueban, se mantienen publicados, se ocultan o se restauran.
+
 ## Configuración
 
 - En la API: `PANEL_CLAVE` (12 caracteres o más). Sin ella el panel responde que está desactivado.
