@@ -1,0 +1,18 @@
+{
+  "name": "gaceta-digital",
+  "private": true,
+  "description": "Plataforma open source para publicar la gaceta interna de una organización.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @gaceta/api",
+    "start": "npm run start -w @gaceta/api",
+    "test": "npm test --workspaces --if-present"
+  }
+}

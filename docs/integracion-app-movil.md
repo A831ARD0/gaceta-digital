@@ -1,0 +1,17 @@
+# Integración con una app móvil
+
+La gaceta es pública. Cuando se abre desde la app móvil de la organización, donde el usuario ya inició sesión, la app puede identificarlo para registrar quién lee y cuándo.
+
+## Flujo
+
+1. El servidor de la app genera un token JWT **HS256** con la clave compartida `APP_TOKEN_SECRET`:
+   ```json
+   { "sub": "id-del-usuario", "region": "Norte", "iat": 1764720000, "exp": 1764720300 }
+   ```
+   Vida máxima: 10 minutos.
+2. La app abre el visor en una vista web y envía el token en `Authorization: Bearer <token>` en las llamadas a la API.
+3. La API valida firma y vigencia. Si es válido, los eventos quedan asociados al usuario.
+4. Si el token falta o no es válido, la lectura sigue funcionando como visita anónima.
+5. Los eventos identificados se envían por webhook o se consultan por API desde los sistemas de la organización.
+
+> La clave se genera en el servidor, nunca dentro de la app. No se debe firmar el token en el celular.

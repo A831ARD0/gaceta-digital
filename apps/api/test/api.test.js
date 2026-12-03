@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildApp } from '../src/app.js';
+import { signToken } from '../src/lib/token.js';
+
+const config = { appTokenSecret: 'secreto-de-prueba' };
+const bearer = () => {
+  const iat = Math.floor(Date.now() / 1000);
+  return `Bearer ${signToken({ sub: 'u-7', region: 'Centro', iat, exp: iat + 300 }, config.appTokenSecret)}`;
+};
+
+test('health responde', async () => {
+  const app = buildApp({ config });
+  const res = await app.inject('/health');
+  assert.equal(res.statusCode, 200);
+});
+
+test('la nota es pública pero solo muestra el conteo de comentarios', async () => {
+  const app = buildApp({ config });
+  const res = await app.inject('/v1/notas/nota-1');
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().totalComentarios, 1);
+  assert.equal(res.json().comentarios, undefined);
+});
+
+test('los comentarios requieren sesión', async () => {
+  const app = buildApp({ config });
+  assert.equal((await app.inject('/v1/notas/nota-1/comentarios')).statusCode, 401);
+  const res = await app.inject({ url: '/v1/notas/nota-1/comentarios', headers: { authorization: bearer() } });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json().data.length, 1);
+});
+
+test('registra visitas anónimas e identificadas', async () => {
+  const app = buildApp({ config });
+  const body = { tipo: 'vista', edicionId: 'ed-001' };
+  const anon = await app.inject({ method: 'POST', url: '/v1/eventos', payload: body, headers: { 'x-ciudad': 'Monterrey' } });
+  assert.equal(anon.json().identificado, false);
+  const ident = await app.inject({ method: 'POST', url: '/v1/eventos', payload: body, headers: { authorization: bearer() } });
+  assert.equal(ident.json().identificado, true);
+  const m = (await app.inject('/v1/metricas/visitas')).json();
+  assert.equal(m.total, 2);
+  assert.equal(m.identificadas, 1);
+  assert.equal(m.porCiudad.Monterrey, 1);
+});
+
+test('reaccionar requiere sesión', async () => {
+  const app = buildApp({ config });
+  const res = await app.inject({ method: 'POST', url: '/v1/eventos', payload: { tipo: 'reaccion', edicionId: 'ed-001' } });
+  assert.equal(res.statusCode, 401);
+});

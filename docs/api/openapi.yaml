@@ -1,0 +1,66 @@
+openapi: 3.1.0
+info:
+  title: Gaceta Digital API
+  version: 0.1.0
+  license:
+    name: MIT
+components:
+  securitySchemes:
+    tokenApp:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token HS256 firmado por la app móvil de la organización (vida máxima 10 minutos).
+paths:
+  /health:
+    get:
+      summary: Estado del servicio
+      responses:
+        '200': { description: OK }
+  /v1/ediciones:
+    get:
+      summary: Lista de ediciones publicadas
+      responses:
+        '200': { description: Ediciones }
+  /v1/notas/{id}:
+    get:
+      summary: Nota pública con el conteo de comentarios
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Nota }
+        '404': { description: No encontrada }
+  /v1/notas/{id}/comentarios:
+    get:
+      summary: Comentarios de la nota (requiere sesión)
+      security: [ { tokenApp: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Comentarios }
+        '401': { description: Sin sesión }
+  /v1/eventos:
+    post:
+      summary: Registrar una lectura o reacción
+      description: Sin token se registra como visita anónima. `reaccion` requiere token.
+      security: [ {}, { tokenApp: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo, edicionId]
+              properties:
+                tipo: { type: string, enum: [vista, pagina, reaccion] }
+                edicionId: { type: string }
+                notaId: { type: string }
+      responses:
+        '201': { description: Registrado }
+        '400': { description: Datos incompletos }
+        '401': { description: Requiere sesión }
+  /v1/metricas/visitas:
+    get:
+      summary: Visitas totales, identificadas y por ciudad
+      responses:
+        '200': { description: Resumen }
