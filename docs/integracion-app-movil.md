@@ -8,7 +8,7 @@ La gaceta es pública. Cuando se abre desde la app móvil de la organización, d
    ```json
    { "sub": "id-del-usuario", "nombre": "Ana López", "region": "Norte", "iat": 1764720000, "exp": 1764720300 }
    ```
-   Vida máxima: 10 minutos. `nombre` y `region` son opcionales. El nombre aparece en los comentarios de la persona; si la organización carga su directorio en el panel (sección **Personas**), el nombre del directorio tiene prioridad. El `sub` debe ser el mismo id que se usa en ese directorio.
+   Vida máxima: 10 minutos. `nombre` y `region` son opcionales. El nombre aparece en los comentarios de la persona; si la organización carga su directorio en el panel (sección **Personas**), el nombre del directorio tiene prioridad. El `sub` debe ser el mismo id que se usa en ese directorio. Si el token no trae `region`, se usa la del directorio para el ranking de trivia y las métricas.
 2. La app abre el visor en una vista web con el token en el fragmento de la dirección:
    ```
    https://gaceta.ejemplo.org/#token=<token>

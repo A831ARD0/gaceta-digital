@@ -52,6 +52,8 @@ Las ediciones nacen como **borrador**: no aparecen en ninguna ruta pública (ni 
 
 Cada comentario guarda el `nombre` que trae el token al escribirse. Al mostrarlo, manda el nombre del directorio de personas (`personas`, importado desde el panel); si la persona no está, se usa el del token y, al final, su id. Así, corregir el directorio corrige el nombre en todos sus comentarios.
 
+La región funciona al revés: manda la del token y, si no viene, se usa la del directorio. Esa región es la que suma puntos de trivia en el ranking y la que queda en los eventos de lectura y reacciones. Los puntos se asignan a la región que tenía la persona al responder; cambiarla después no mueve puntos ya ganados.
+
 Los PDF se guardan en `ARCHIVOS_DIR` (por defecto `./archivos`; en Docker, el volumen `archivos`) con un nombre aleatorio, y se borran al reemplazarlos o al borrar la edición.
 
 ## Almacenamiento

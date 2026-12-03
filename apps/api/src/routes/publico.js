@@ -9,6 +9,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function rutasPublicas(app, { store, config }) {
   const usuarioDe = (request) => readUser(request, config.appTokenSecret);
+  // Completa al lector con el directorio de personas: la región del token manda y,
+  // si no viene, se usa la del directorio (así suma puntos en el ranking).
+  const lectorDe = async (request) => {
+    const usuario = usuarioDe(request);
+    if (!usuario || usuario.region) return usuario;
+    const persona = await store.getPersona(usuario.id);
+    return { ...usuario, region: persona?.region ?? null };
+  };
   const noEncontrada = (reply, que = 'Nota') => reply.code(404).send({ error: `${que} no encontrada` });
 
   app.get('/health', async () => ({ ok: true }));
@@ -17,9 +25,9 @@ export default async function rutasPublicas(app, { store, config }) {
   app.get('/v1/yo', async (request, reply) => {
     const usuario = usuarioDe(request);
     if (!usuario) return reply.code(401).send({ error: 'Sin sesión' });
-    // El nombre del directorio tiene prioridad sobre el del token.
+    // El nombre del directorio tiene prioridad sobre el del token; la región, al revés.
     const persona = await store.getPersona(usuario.id);
-    return { ...usuario, nombre: persona?.nombre ?? usuario.nombre };
+    return { ...usuario, nombre: persona?.nombre ?? usuario.nombre, region: usuario.region ?? persona?.region ?? null };
   });
 
   app.get('/v1/ediciones', async () => ({ data: await store.listEdiciones() }));
@@ -93,7 +101,7 @@ export default async function rutasPublicas(app, { store, config }) {
 
   // Alterna la reacción del lector (la pone o la quita).
   app.post('/v1/notas/:id/reacciones', async (request, reply) => {
-    const usuario = usuarioDe(request);
+    const usuario = await lectorDe(request);
     if (!usuario) return reply.code(401).send({ error: 'Inicia sesión para reaccionar' });
     const nota = await store.getNota(request.params.id);
     if (!nota) return noEncontrada(reply);
@@ -121,7 +129,7 @@ export default async function rutasPublicas(app, { store, config }) {
     if (!Number.isInteger(opcion) || opcion < 0 || opcion >= trivia.opciones.length) {
       return reply.code(400).send({ error: 'opcion no es válida' });
     }
-    const usuario = usuarioDe(request);
+    const usuario = await lectorDe(request);
     return { ...(await store.responderTrivia(trivia, opcion, usuario)), identificado: Boolean(usuario) };
   });
 
@@ -137,7 +145,7 @@ export default async function rutasPublicas(app, { store, config }) {
     if (pagina !== undefined && !(Number.isInteger(pagina) && pagina > 0)) {
       return reply.code(400).send({ error: 'pagina debe ser un entero positivo' });
     }
-    const usuario = usuarioDe(request);
+    const usuario = await lectorDe(request);
     if (tipo === 'reaccion' && !usuario) {
       return reply.code(401).send({ error: 'Inicia sesión para reaccionar' });
     }

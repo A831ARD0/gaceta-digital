@@ -15,7 +15,7 @@ La pestaña **Comentarios** reúne lo que espera revisión: comentarios pendient
 
 ## Personas
 
-La pestaña **Personas** importa el directorio de la organización desde un CSV (encabezados `id`, `nombre` y, opcional, `región`; acepta coma, punto y coma o tabulador). El `id` debe coincidir con el `sub` del token de la app. Con «Reemplazar el directorio completo» se borra a quien no venga en el archivo; sin esa opción solo se agregan o actualizan personas.
+La pestaña **Personas** importa el directorio de la organización desde un CSV (encabezados `id`, `nombre` y, opcional, `región`; acepta coma, punto y coma o tabulador). El `id` debe coincidir con el `sub` del token de la app. La región del directorio se usa en el ranking de trivia cuando el token de la app no la trae. Con «Reemplazar el directorio completo» se borra a quien no venga en el archivo; sin esa opción solo se agregan o actualizan personas.
 
 ## Configuración
 

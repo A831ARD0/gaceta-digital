@@ -7,9 +7,9 @@ import { motores } from './motores.js';
 const SECRETO = 'secreto-de-prueba';
 const CLAVE = 'clave-del-panel-de-prueba';
 
-const lector = (sub, nombre) => {
+const lector = (sub, nombre, region = 'Sur') => {
   const iat = Math.floor(Date.now() / 1000);
-  return { authorization: `Bearer ${signToken({ sub, nombre, region: 'Sur', iat, exp: iat + 300 }, SECRETO)}` };
+  return { authorization: `Bearer ${signToken({ sub, nombre, region, iat, exp: iat + 300 }, SECRETO)}` };
 };
 
 for (const motor of motores) {
@@ -56,6 +56,39 @@ for (const motor of motores) {
       assert.deepEqual(lista.data.map((p) => p.nombre), ['Dos nuevo', 'Tres']);
       const busqueda = (await app.inject({ url: '/v1/panel/personas?q=tres', headers: panel })).json();
       assert.deepEqual(busqueda.data.map((p) => p.id), ['c']);
+    });
+
+    test('sin región en el token, los puntos van a la región del directorio', async () => {
+      const { app, panel, importar } = await nuevaApp();
+      await importar([
+        { id: 'sin-region', nombre: 'Dani', region: 'Occidente' },
+        { id: 'con-region', nombre: 'Eli', region: 'Occidente' },
+      ]);
+      const responder = (headers) =>
+        app.inject({ method: 'POST', url: '/v1/juegos/trivia/trivia-1/respuesta', payload: { opcion: 1 }, headers });
+      // Token sin región: usa la del directorio.
+      assert.equal((await responder(lector('sin-region', undefined, null))).json().puntos, 10);
+      // Token con región: manda la del token.
+      assert.equal((await responder(lector('con-region', undefined, 'Norte'))).json().puntos, 10);
+      // Sin región en ningún lado: juega pero no suma.
+      assert.equal((await responder(lector('nadie', undefined, null))).json().puntos, 0);
+      const ranking = (await app.inject('/v1/juegos/ranking')).json().data;
+      assert.deepEqual(ranking, [
+        { region: 'Norte', puntos: 10 },
+        { region: 'Occidente', puntos: 10 },
+      ]);
+      const yo = (await app.inject({ url: '/v1/yo', headers: lector('sin-region', undefined, null) })).json();
+      assert.equal(yo.region, 'Occidente');
+
+      // Las visitas identificadas también quedan con esa región.
+      const ev = await app.inject({
+        method: 'POST',
+        url: '/v1/eventos',
+        payload: { tipo: 'vista', edicionId: 'ed-001' },
+        headers: lector('sin-region', undefined, null),
+      });
+      assert.equal(ev.statusCode, 201);
+      assert.equal((await app.inject({ url: '/v1/metricas/visitas', headers: panel })).json().identificadas, 1);
     });
 
     test('valida el directorio y requiere sesión del panel', async () => {
