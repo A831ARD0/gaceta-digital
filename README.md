@@ -2,7 +2,7 @@
 
 Plataforma **open source** para publicar la revista o gaceta interna de cualquier organización: un visor hojeable propio, notas, juegos, archivo de ediciones y métricas de lectura, sin depender de servicios de pago por suscripción.
 
-> Estado: **en desarrollo**. Ya funcionan el visor (revista hojeable, notas, juegos y archivo) y la API de lecturas, comentarios, reacciones y trivia sobre datos en memoria; ver el [plan de trabajo](docs/arquitectura.md#plan-de-trabajo).
+> Estado: **en desarrollo**. Ya funcionan el visor (revista hojeable, notas, juegos y archivo) y la API de lecturas, comentarios, reacciones y trivia sobre PostgreSQL; ver el [plan de trabajo](docs/arquitectura.md#plan-de-trabajo).
 
 ## Qué resuelve
 
@@ -37,12 +37,16 @@ npm run dev          # API en http://localhost:3000
 npm run dev:visor    # visor en http://localhost:5173 (en otra terminal)
 ```
 
+Sin `DATABASE_URL`, `npm run dev` guarda todo en memoria con contenido de ejemplo. Para usar PostgreSQL, define `DATABASE_URL` (ver [apps/api](apps/api/README.md#almacenamiento)).
+
 Con Docker (visor + API + PostgreSQL), el visor queda en http://localhost:8080:
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
+
+Los datos quedan en el volumen `datos` y sobreviven a reinicios. Antes de instalarlo de verdad, cambia las claves de `.env` y pon `DATOS_EJEMPLO=false`.
 
 Prueba rápida:
 

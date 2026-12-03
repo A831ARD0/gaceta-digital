@@ -2,16 +2,22 @@ services:
   api:
     build: ./apps/api
     env_file: .env
+    environment:
+      # Por defecto usa el contenedor db. Para una base externa, define DATABASE_URL en .env.
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-gaceta}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gaceta}}
     ports:
       - "3000:3000"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    restart: unless-stopped
   visor:
     build: ./apps/visor
     ports:
       - "8080:8080"
     depends_on:
       - api
+    restart: unless-stopped
     # Para cambiar nombre y colores sin recompilar:
     # volumes:
     #   - ./config.json:/usr/share/nginx/html/config.json:ro
@@ -23,5 +29,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-gaceta}
     volumes:
       - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 volumes:
   datos:

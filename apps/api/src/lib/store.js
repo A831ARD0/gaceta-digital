@@ -40,12 +40,19 @@ export function createMemoryStore(datos = ejemplo()) {
       ediciones.map((e) => ({ ...e, notas: notas.filter((n) => n.edicionId === e.id).length })),
     getEdicion: (id) => ediciones.find((e) => e.id === id) ?? null,
     listNotas: (edicionId) => notas.filter((n) => n.edicionId === edicionId).map(resumenNota),
-    getNota: (id) => notas.find((n) => n.id === id) ?? null,
+    getNota: (id) => {
+      const n = notas.find((x) => x.id === id);
+      if (!n) return null;
+      const { comentarios, ...resto } = n;
+      return { ...resto, totalComentarios: comentarios.length };
+    },
+    listComentarios: (notaId) => [...(notas.find((n) => n.id === notaId)?.comentarios ?? [])],
     buscarNotas: (consulta) => {
       const q = normalizar(consulta).trim();
       if (!q) return [];
       return notas
         .filter((n) => normalizar([n.titulo, n.seccion, n.region, n.resumen, ...n.cuerpo].join(' ')).includes(q))
+        .slice(0, 50)
         .map((n) => ({ ...resumenNota(n), edicion: ediciones.find((e) => e.id === n.edicionId)?.titulo ?? null }));
     },
 
@@ -100,6 +107,7 @@ export function createMemoryStore(datos = ejemplo()) {
       eventos.push(evento);
       return evento;
     },
+    cerrar: () => {},
     resumenVisitas: () => {
       const porCiudad = {};
       let identificadas = 0;
