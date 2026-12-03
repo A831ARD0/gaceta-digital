@@ -6,6 +6,7 @@ export function createMemoryStore() {
       id: 'ed-001',
       titulo: 'Edición de ejemplo',
       publicadaEn: '2026-12-01',
+      pdfUrl: '/ediciones/ejemplo.pdf',
       notas: [
         { id: 'nota-1', titulo: 'Nota de ejemplo', comentarios: [{ autor: 'usuario-1', texto: 'Comentario de ejemplo' }] },
       ],

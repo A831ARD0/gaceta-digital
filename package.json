@@ -12,6 +12,8 @@
   },
   "scripts": {
     "dev": "npm run dev -w @gaceta/api",
+    "dev:visor": "npm run dev -w @gaceta/visor",
+    "build": "npm run build --workspaces --if-present",
     "start": "npm run start -w @gaceta/api",
     "test": "npm test --workspaces --if-present"
   }

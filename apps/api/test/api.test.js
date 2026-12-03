@@ -49,3 +49,29 @@ test('reaccionar requiere sesión', async () => {
   const res = await app.inject({ method: 'POST', url: '/v1/eventos', payload: { tipo: 'reaccion', edicionId: 'ed-001' } });
   assert.equal(res.statusCode, 401);
 });
+
+test('las ediciones traen la URL del PDF', async () => {
+  const app = buildApp({ config });
+  const [ed] = (await app.inject('/v1/ediciones')).json().data;
+  assert.equal(typeof ed.pdfUrl, 'string');
+});
+
+test('valida el número de página', async () => {
+  const app = buildApp({ config });
+  const mal = await app.inject({ method: 'POST', url: '/v1/eventos', payload: { tipo: 'pagina', edicionId: 'ed-001', pagina: -2 } });
+  assert.equal(mal.statusCode, 400);
+  const bien = await app.inject({ method: 'POST', url: '/v1/eventos', payload: { tipo: 'pagina', edicionId: 'ed-001', pagina: 3 } });
+  assert.equal(bien.statusCode, 201);
+});
+
+test('sin clave configurada, un token cuenta como visita anónima', async () => {
+  const app = buildApp({ config: { appTokenSecret: '' } });
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/eventos',
+    payload: { tipo: 'vista', edicionId: 'ed-001' },
+    headers: { authorization: 'Bearer a.b.c' },
+  });
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.json().identificado, false);
+});

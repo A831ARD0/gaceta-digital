@@ -6,6 +6,15 @@ services:
       - "3000:3000"
     depends_on:
       - db
+  visor:
+    build: ./apps/visor
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api
+    # Para cambiar nombre y colores sin recompilar:
+    # volumes:
+    #   - ./config.json:/usr/share/nginx/html/config.json:ro
   db:
     image: postgres:17-alpine
     environment:

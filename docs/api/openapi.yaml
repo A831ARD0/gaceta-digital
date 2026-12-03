@@ -19,7 +19,7 @@ paths:
         '200': { description: OK }
   /v1/ediciones:
     get:
-      summary: Lista de ediciones publicadas
+      summary: Lista de ediciones publicadas (incluye pdfUrl para el visor)
       responses:
         '200': { description: Ediciones }
   /v1/notas/{id}:
@@ -55,6 +55,7 @@ paths:
                 tipo: { type: string, enum: [vista, pagina, reaccion] }
                 edicionId: { type: string }
                 notaId: { type: string }
+                pagina: { type: integer, minimum: 1, description: Página del PDF (tipo pagina) }
       responses:
         '201': { description: Registrado }
         '400': { description: Datos incompletos }

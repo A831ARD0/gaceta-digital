@@ -26,9 +26,12 @@ export default async function rutasPublicas(app, { store, config }) {
   // Registro de lectura. Sin sesión cuenta como visita anónima con ciudad aproximada;
   // con token de la app móvil queda registrado quién y cuándo.
   app.post('/v1/eventos', async (request, reply) => {
-    const { tipo, edicionId, notaId } = request.body ?? {};
+    const { tipo, edicionId, notaId, pagina } = request.body ?? {};
     if (!TIPOS.has(tipo) || typeof edicionId !== 'string') {
       return reply.code(400).send({ error: 'tipo y edicionId son obligatorios' });
+    }
+    if (pagina !== undefined && !(Number.isInteger(pagina) && pagina > 0)) {
+      return reply.code(400).send({ error: 'pagina debe ser un entero positivo' });
     }
     const usuario = readUser(request, config.appTokenSecret);
     if (tipo === 'reaccion' && !usuario) {
@@ -38,6 +41,7 @@ export default async function rutasPublicas(app, { store, config }) {
       tipo,
       edicionId,
       notaId: notaId ?? null,
+      pagina: pagina ?? null,
       usuario: usuario?.id ?? null,
       region: usuario?.region ?? null,
       // La ciudad la resuelve un proxy o servicio de geolocalización; nunca se guarda la IP.

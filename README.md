@@ -2,7 +2,7 @@
 
 Plataforma **open source** para publicar la revista o gaceta interna de cualquier organización: un visor hojeable propio, notas, juegos, archivo de ediciones y métricas de lectura, sin depender de servicios de pago por suscripción.
 
-> Estado: **estructura inicial**. El código aún es un esqueleto; ver el [plan de trabajo](docs/arquitectura.md#plan-de-trabajo).
+> Estado: **en desarrollo**. Ya funcionan el visor hojeable y la API básica de lecturas; ver el [plan de trabajo](docs/arquitectura.md#plan-de-trabajo).
 
 ## Qué resuelve
 
@@ -33,10 +33,11 @@ Requisitos: Node.js 22 o superior; Docker opcional.
 ```bash
 npm install
 npm test
-npm run dev        # API en http://localhost:3000
+npm run dev          # API en http://localhost:3000
+npm run dev:visor    # visor en http://localhost:5173 (en otra terminal)
 ```
 
-Con Docker (API + PostgreSQL):
+Con Docker (visor + API + PostgreSQL), el visor queda en http://localhost:8080:
 
 ```bash
 cp .env.example .env

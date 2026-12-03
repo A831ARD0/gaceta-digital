@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#24527A">
+  <title>Gaceta</title>
+  <link rel="stylesheet" href="/src/estilos.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="titulos">
+      <span class="org" data-org></span>
+      <strong class="pub" data-pub></strong>
+    </div>
+    <label class="edicion">
+      <span class="sr">Edición</span>
+      <select data-ediciones hidden></select>
+    </label>
+  </header>
+
+  <main class="escenario" data-escenario>
+    <p class="estado" data-estado role="status">Cargando edición…</p>
+  </main>
+
+  <nav class="controles" aria-label="Navegación de páginas" data-controles hidden>
+    <button type="button" data-anterior aria-label="Página anterior">‹</button>
+    <span class="contador" data-contador aria-live="polite"></span>
+    <button type="button" data-siguiente aria-label="Página siguiente">›</button>
+    <button type="button" class="secundario" data-pantalla aria-label="Pantalla completa">⤢</button>
+  </nav>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
