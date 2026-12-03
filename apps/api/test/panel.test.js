@@ -203,5 +203,38 @@ for (const motor of motores) {
       assert.deepEqual(panel.trivia.map((t) => t.id), ['trivia-2']);
       assert.equal(panel.sopa, null);
     });
+
+    test('reordena notas y preguntas, y rechaza listas desactualizadas', async () => {
+      const app = await nuevaApp();
+      const h = await entrar(app);
+      const ordenar = (payload, id = 'ed-001') =>
+        app.inject({ method: 'PUT', url: `/v1/panel/ediciones/${id}/orden`, payload, headers: h });
+      const publicas = async () => (await app.inject('/v1/ediciones/ed-001/notas')).json().data.map((n) => n.id);
+      const preguntas = async () => (await app.inject('/v1/ediciones/ed-001/juegos')).json().trivia.map((t) => t.id);
+
+      const antes = await publicas();
+      assert.ok(antes.length >= 2);
+      const invertidas = [...antes].reverse();
+      const res = await ordenar({ notas: invertidas, trivias: ['trivia-2', 'trivia-1'] });
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual(res.json().notas.map((n) => n.id), invertidas);
+      // Los lectores ven el orden nuevo.
+      assert.deepEqual(await publicas(), invertidas);
+      assert.deepEqual(await preguntas(), ['trivia-2', 'trivia-1']);
+
+      // Una nota nueva queda al final.
+      const nueva = (await app.inject({ method: 'POST', url: '/v1/panel/ediciones/ed-001/notas', payload: { titulo: 'Al final' }, headers: h })).json();
+      assert.deepEqual(await publicas(), [...invertidas, nueva.id]);
+
+      // Si falta una nota, sobra otra o hay repetidas, no cambia nada.
+      for (const notas of [invertidas, [...invertidas, nueva.id, 'otra'], [...invertidas, invertidas[0]]]) {
+        assert.equal((await ordenar({ notas })).statusCode, 409);
+      }
+      assert.equal((await ordenar({ notas: 'no-es-lista' })).statusCode, 400);
+      assert.equal((await ordenar({})).statusCode, 400);
+      assert.equal((await ordenar({ notas: [] }, 'no-existe')).statusCode, 404);
+      assert.deepEqual(await publicas(), [...invertidas, nueva.id]);
+      assert.equal((await app.inject({ method: 'PUT', url: '/v1/panel/ediciones/ed-001/orden', payload: { notas: [] } })).statusCode, 401);
+    });
   });
 }

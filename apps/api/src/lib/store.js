@@ -327,6 +327,16 @@ export function createMemoryStore(datos = ejemplo()) {
       return true;
     },
 
+    // Recibe los ids de la edición en el orden nuevo (la ruta ya revisó que estén todos).
+    ordenar: (edicionId, { notas: idsNotas, trivias: idsTrivias }) => {
+      const aplicar = (lista, ids) => ids?.forEach((id, i) => {
+        const x = lista.find((y) => y.id === id && y.edicionId === edicionId);
+        if (x) x.orden = i;
+      });
+      aplicar(notas, idsNotas);
+      aplicar(trivias, idsTrivias);
+    },
+
     panelTrivia: (id) => trivias.find((t) => t.id === id) ?? null,
     crearTrivia: (edicionId, datos) => {
       const t = { ...datos, edicionId, orden: siguiente(trivias.filter((x) => x.edicionId === edicionId)) };

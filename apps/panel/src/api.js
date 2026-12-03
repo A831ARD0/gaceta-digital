@@ -63,6 +63,7 @@ export function createApi({ base = '', sesion, alCaducar = () => {}, fetchFn = (
     crearNota: (edicionId, datos) => pedir(`/v1/panel/ediciones/${r(edicionId)}/notas`, { method: 'POST', body: datos }),
     cambiarNota: (id, datos) => pedir(`/v1/panel/notas/${r(id)}`, { method: 'PATCH', body: datos }),
     borrarNota: (id) => pedir(`/v1/panel/notas/${r(id)}`, { method: 'DELETE' }),
+    ordenar: (edicionId, orden) => pedir(`/v1/panel/ediciones/${r(edicionId)}/orden`, { method: 'PUT', body: orden }),
     crearTrivia: (edicionId, datos) => pedir(`/v1/panel/ediciones/${r(edicionId)}/trivias`, { method: 'POST', body: datos }),
     cambiarTrivia: (id, datos) => pedir(`/v1/panel/trivias/${r(id)}`, { method: 'PATCH', body: datos }),
     borrarTrivia: (id) => pedir(`/v1/panel/trivias/${r(id)}`, { method: 'DELETE' }),

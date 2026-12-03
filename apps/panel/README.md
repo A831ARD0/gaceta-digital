@@ -6,7 +6,7 @@ Panel editorial de Gaceta Digital: crea ediciones, sube el PDF, captura notas, t
 
 1. **Nueva edición:** número, título y fecha. Nace como **borrador** y no la ve nadie fuera del panel.
 2. **PDF:** sube la revista exportada a PDF. El número de página de cada nota apunta a ese PDF.
-3. **Notas, trivia y sopa:** se pueden agregar, editar y borrar en cualquier momento, también con la edición publicada.
+3. **Notas, trivia y sopa:** se pueden agregar, editar y borrar en cualquier momento, también con la edición publicada. Las flechas ↑ ↓ cambian el orden en que aparecen las notas y las preguntas en la gaceta; las nuevas se agregan al final.
 4. **Publicar:** la edición aparece en el visor. Para quitarla, pásala a borrador; solo los borradores se pueden borrar.
 
 ## Comentarios

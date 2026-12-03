@@ -34,6 +34,7 @@ Todas requieren la sesión del panel (`Authorization: Bearer <token>`), que se o
 | PATCH / DELETE | `/v1/panel/notas/:id` | Edita / borra una nota |
 | POST | `/v1/panel/ediciones/:id/trivias` | Agrega una pregunta |
 | PATCH / DELETE | `/v1/panel/trivias/:id` | Edita / borra una pregunta |
+| PUT | `/v1/panel/ediciones/:id/orden` | Cambia el orden de las notas y preguntas (`{ notas, trivias }` con todos los ids; 409 si la lista cambió) |
 | PUT / DELETE | `/v1/panel/ediciones/:id/sopa` | Guarda / quita la sopa de letras |
 | GET | `/v1/panel/personas?q=` | Busca en el directorio (máximo 50) y da el total |
 | POST | `/v1/panel/personas` | Importa `{ personas: [{ id, nombre, region }], reemplazar }` (hasta 20 000) |

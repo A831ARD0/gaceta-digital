@@ -324,6 +324,28 @@ export function createPgStore(pool) {
     actualizarNota: (id, datos) => actualizar('notas', id, datos, COLUMNAS_NOTA, panelNota),
     borrarNota: (id) => borrar('notas', id),
 
+    async ordenar(edicionId, { notas, trivias }) {
+      const cliente = await pool.connect();
+      try {
+        await cliente.query('BEGIN');
+        for (const [tabla, ids] of [['notas', notas], ['trivias', trivias]]) {
+          if (!ids) continue;
+          await cliente.query(
+            `UPDATE ${tabla} t SET orden = u.i - 1
+               FROM unnest($2::text[]) WITH ORDINALITY AS u(id, i)
+              WHERE t.id = u.id AND t.edicion_id = $1`,
+            [edicionId, ids],
+          );
+        }
+        await cliente.query('COMMIT');
+      } catch (err) {
+        await cliente.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        cliente.release();
+      }
+    },
+
     panelTrivia,
     async crearTrivia(edicionId, t) {
       await pool.query(

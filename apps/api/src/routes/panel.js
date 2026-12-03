@@ -171,6 +171,31 @@ export default async function rutasPanel(app, { store, config }) {
     (await store.borrarNota(request.params.id)) ? reply.code(204).send() : reply.code(404).send({ error: 'Nota no encontrada' }),
   );
 
+  // ---- Orden de notas y preguntas ----
+  // La lista debe traer exactamente los ids actuales: si alguien agregó o borró algo
+  // mientras tanto, se rechaza para no dejar un orden a medias.
+  app.put('/v1/panel/ediciones/:id/orden', async (request, reply) => {
+    const edicion = await store.panelEdicion(request.params.id);
+    if (!edicion) return reply.code(404).send({ error: 'Edición no encontrada' });
+    const cuerpo = request.body ?? {};
+    const orden = {};
+    for (const [campo, actuales, nombre] of [['notas', edicion.notas, 'notas'], ['trivias', edicion.trivia, 'preguntas']]) {
+      const ids = cuerpo[campo];
+      if (ids === undefined) continue;
+      if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string')) {
+        throw new ErrorValidacion(`"${campo}" debe ser una lista de ids`);
+      }
+      const esperados = new Set(actuales.map((x) => x.id));
+      if (ids.length !== esperados.size || new Set(ids).size !== ids.length || !ids.every((x) => esperados.has(x))) {
+        return reply.code(409).send({ error: `La lista de ${nombre} cambió; recarga la página e inténtalo de nuevo` });
+      }
+      orden[campo] = ids;
+    }
+    if (!Object.keys(orden).length) throw new ErrorValidacion('Manda "notas", "trivias" o ambas');
+    await store.ordenar(edicion.id, orden);
+    return store.panelEdicion(edicion.id);
+  });
+
   // ---- Trivia ----
   const revisarCorrecta = ({ opciones, correcta }) => {
     if (correcta >= opciones.length) throw new ErrorValidacion('La respuesta correcta debe ser una de las opciones');

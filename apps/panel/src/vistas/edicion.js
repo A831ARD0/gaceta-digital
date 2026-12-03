@@ -7,6 +7,7 @@ const MAX_OPCIONES = 5;
 export function montar(raiz, ctx, { id }) {
   const { api, avisar, ir, config } = ctx;
   let vivo = true;
+  let enfocar = null; // botón que recupera el foco tras recargar (al mover una nota)
 
   // Ejecuta una acción con el botón desactivado y avisa el resultado.
   async function accion(boton, fn, exito) {
@@ -35,6 +36,35 @@ export function montar(raiz, ctx, { id }) {
     const y = raiz.closest('.vista')?.scrollTop ?? 0;
     raiz.replaceChildren(encabezado(ed), datos(ed), pdf(ed), notas(ed), trivia(ed), sopa(ed));
     if (raiz.closest('.vista')) raiz.closest('.vista').scrollTop = y;
+    if (enfocar) {
+      const [clave, otra] = enfocar;
+      enfocar = null;
+      const b = raiz.querySelector(`[data-foco="${clave}"]:not(:disabled)`) ?? raiz.querySelector(`[data-foco="${otra}"]`);
+      b?.focus();
+    }
+  }
+
+  // Botones ↑ ↓ para cambiar el orden en que aparecen en la gaceta.
+  function mover(lista, i, campo, titulo) {
+    const boton = (paso, simbolo, texto) => {
+      const destino = i + paso;
+      const clave = `${campo}:${lista[i].id}:${paso}`;
+      return h('button', {
+        type: 'button',
+        class: 'boton secundario chico mover',
+        'data-foco': clave,
+        'aria-label': `${texto}: ${titulo}`,
+        title: texto,
+        disabled: destino < 0 || destino >= lista.length,
+        onclick: (ev) => {
+          const ids = lista.map((x) => x.id);
+          [ids[i], ids[destino]] = [ids[destino], ids[i]];
+          enfocar = [clave, `${campo}:${lista[i].id}:${-paso}`];
+          accion(ev.currentTarget, () => api.ordenar(ed().id, { [campo]: ids }));
+        },
+      }, simbolo);
+    };
+    return [boton(-1, '↑', 'Subir'), boton(1, '↓', 'Bajar')];
   }
 
   const volver = () => h('a', { href: '#/', class: 'volver' }, '← Ediciones');
@@ -181,13 +211,14 @@ export function montar(raiz, ctx, { id }) {
   function notas(e) {
     edicionActual = e;
     const lista = h('ul', { class: 'items' });
-    for (const n of e.notas) {
+    for (const [i, n] of e.notas.entries()) {
       const item = h('li', { class: 'item' },
         h('div', {},
           h('strong', {}, n.titulo),
           h('span', { class: 'tenue' }, [n.pagina ? `pág. ${n.pagina}` : 'sin página', n.seccion ? ` · ${n.seccion}` : '', n.region ? ` · ${n.region}` : '', ` · ${plural(n.totalComentarios, 'comentario', 'comentarios')}`]),
         ),
         h('div', { class: 'acciones' },
+          e.notas.length > 1 ? mover(e.notas, i, 'notas', n.titulo) : null,
           h('button', { type: 'button', class: 'boton secundario chico', onclick: () => item.replaceWith(h('li', {}, formNota(n, cargar))) }, 'Editar'),
           h('button', {
             type: 'button',
@@ -209,7 +240,7 @@ export function montar(raiz, ctx, { id }) {
         form.querySelector('[name=titulo]').focus();
       },
     }, '+ Agregar nota');
-    return seccion(`Notas (${e.notas.length})`, e.notas.length ? lista : h('p', { class: 'tenue' }, 'Sin notas todavía.'), agregar);
+    return seccion(`Notas (${e.notas.length})`, e.notas.length > 1 ? h('p', { class: 'tenue' }, 'Las notas aparecen en la gaceta en este orden.') : null, e.notas.length ? lista : h('p', { class: 'tenue' }, 'Sin notas todavía.'), agregar);
   }
 
   // ---- Trivia ----
@@ -256,10 +287,11 @@ export function montar(raiz, ctx, { id }) {
 
   function trivia(e) {
     const lista = h('ul', { class: 'items' });
-    for (const t of e.trivia) {
+    for (const [i, t] of e.trivia.entries()) {
       const item = h('li', { class: 'item' },
         h('div', {}, h('strong', {}, t.pregunta), h('span', { class: 'tenue' }, `Correcta: ${t.opciones[t.correcta]} · ${t.opciones.length} opciones`)),
         h('div', { class: 'acciones' },
+          e.trivia.length > 1 ? mover(e.trivia, i, 'trivias', t.pregunta) : null,
           h('button', { type: 'button', class: 'boton secundario chico', onclick: () => item.replaceWith(h('li', {}, formTrivia(t, cargar))) }, 'Editar'),
           h('button', {
             type: 'button',

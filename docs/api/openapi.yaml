@@ -422,6 +422,26 @@ paths:
       security: [ { sesionPanel: [] } ]
       responses:
         '204': { description: Borrada }
+  /v1/panel/ediciones/{id}/orden:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      summary: Cambiar el orden de las notas y preguntas de la edición
+      description: Cada lista debe traer exactamente los ids actuales, sin repetir. Se puede mandar una o ambas.
+      security: [ { sesionPanel: [] } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notas: { type: array, items: { type: string } }
+                trivias: { type: array, items: { type: string } }
+      responses:
+        '200': { description: Edición con el orden nuevo }
+        '400': { description: Falta la lista o no es una lista de ids }
+        '404': { description: Edición no encontrada }
+        '409': { description: La lista no coincide con las notas o preguntas actuales }
   /v1/panel/ediciones/{id}/sopa:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
