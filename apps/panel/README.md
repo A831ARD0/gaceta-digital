@@ -13,6 +13,10 @@ Panel editorial de Gaceta Digital: crea ediciones, sube el PDF, captura notas, t
 
 La pestaña **Comentarios** reúne lo que espera revisión: comentarios pendientes (con `MODERACION=previa` en la API) y los reportados por lectores. Desde ahí se aprueban, se mantienen publicados, se ocultan o se restauran.
 
+## Personas
+
+La pestaña **Personas** importa el directorio de la organización desde un CSV (encabezados `id`, `nombre` y, opcional, `región`; acepta coma, punto y coma o tabulador). El `id` debe coincidir con el `sub` del token de la app. Con «Reemplazar el directorio completo» se borra a quien no venga en el archivo; sin esa opción solo se agregan o actualizan personas.
+
 ## Configuración
 
 - En la API: `PANEL_CLAVE` (12 caracteres o más). Sin ella el panel responde que está desactivado.

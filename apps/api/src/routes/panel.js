@@ -36,6 +36,12 @@ const REGLAS_TRIVIA = {
   opciones: listaTextos('opciones', { min: 2, max: 5, maxLargo: 120 }),
   correcta: entero('La respuesta correcta', 0, 4, { requerido: true }),
 };
+const MAX_PERSONAS = 20000;
+const REGLAS_PERSONA = {
+  id: texto('El id', 100, { requerido: true }),
+  nombre: texto('El nombre', 120, { requerido: true }),
+  region: texto('La región', 60),
+};
 const REGLAS_SOPA = { titulo: texto('El título', 80), palabras: palabrasSopa };
 
 const slug = (t) =>
@@ -203,6 +209,31 @@ export default async function rutasPanel(app, { store, config }) {
     const { estado } = validar(request.body, { estado: unoDe('estado', ['publicado', 'oculto']) });
     const comentario = UUID.test(request.params.id) ? await store.moderarComentario(request.params.id, estado) : null;
     return comentario ?? reply.code(404).send({ error: 'Comentario no encontrado' });
+  });
+
+  // ---- Directorio de personas (nombres de los autores) ----
+  app.get('/v1/panel/personas', async (request) => {
+    const q = String(request.query?.q ?? '').slice(0, 100);
+    return store.listPersonas(q, 50);
+  });
+
+  app.post('/v1/panel/personas', { bodyLimit: 5 * 1048576 }, async (request) => {
+    const { personas, reemplazar } = request.body ?? {};
+    if (!Array.isArray(personas) || personas.length === 0 || personas.length > MAX_PERSONAS) {
+      throw new ErrorValidacion(`Envía entre 1 y ${MAX_PERSONAS} personas`);
+    }
+    // Si un id viene repetido, gana la última fila.
+    const porId = new Map();
+    personas.forEach((p, i) => {
+      try {
+        const datos = validar(p, REGLAS_PERSONA);
+        porId.set(datos.id, datos);
+      } catch (err) {
+        if (err instanceof ErrorValidacion) throw new ErrorValidacion(`Fila ${i + 1}: ${err.message}`);
+        throw err;
+      }
+    });
+    return store.guardarPersonas([...porId.values()], { reemplazar: reemplazar === true });
   });
 
   // ---- Sopa de letras (una por edición) ----

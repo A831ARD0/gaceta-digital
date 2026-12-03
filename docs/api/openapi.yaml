@@ -10,7 +10,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Token HS256 firmado por la app móvil de la organización (vida máxima 10 minutos).
+      description: Token HS256 firmado por la app móvil de la organización (vida máxima 10 minutos). Claims sub, iat y exp; nombre y region opcionales.
     sesionPanel:
       type: http
       scheme: bearer
@@ -216,6 +216,40 @@ paths:
         '400': { description: Es un comentario propio }
         '401': { description: Requiere sesión }
         '404': { description: No existe o no está publicado }
+  /v1/panel/personas:
+    get:
+      summary: Buscar en el directorio de personas
+      security: [ { sesionPanel: [] } ]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200': { description: '{ total, data: [{ id, nombre, region }] } (máximo 50)' }
+    post:
+      summary: Importar el directorio de personas
+      security: [ { sesionPanel: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [personas]
+              properties:
+                reemplazar: { type: boolean, default: false, description: Borra a quien no venga en la lista }
+                personas:
+                  type: array
+                  minItems: 1
+                  maxItems: 20000
+                  items:
+                    type: object
+                    required: [id, nombre]
+                    properties:
+                      id: { type: string, maxLength: 100, description: El mismo id que el sub del token }
+                      nombre: { type: string, maxLength: 120 }
+                      region: { type: [string, 'null'], maxLength: 60 }
+      responses:
+        '200': { description: '{ guardadas, borradas, total }' }
+        '400': { description: Datos inválidos (indica la fila) }
   /v1/panel/comentarios:
     get:
       summary: Cola de moderación

@@ -43,3 +43,71 @@ export function mergeConfig(raw) {
   cfg.apiUrl = cfg.apiUrl.replace(/\/+$/, '');
   return cfg;
 }
+
+// ---- Directorio de personas desde CSV ----
+const sinAcentos = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+const COLUMNAS = {
+  id: ['id', 'numero', 'numero de empleado', 'no. empleado', 'empleado', 'clave', 'usuario'],
+  nombre: ['nombre', 'nombre completo'],
+  region: ['region', 'zona'],
+};
+
+// Separa un CSV en filas respetando comillas ("Pérez, Ana" es un solo campo).
+function filasCsv(texto, sep) {
+  const filas = [];
+  let fila = [];
+  let campo = '';
+  let comillas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const ch = texto[i];
+    if (comillas) {
+      if (ch === '"' && texto[i + 1] === '"') {
+        campo += '"';
+        i++;
+      } else if (ch === '"') comillas = false;
+      else campo += ch;
+    } else if (ch === '"') comillas = true;
+    else if (ch === sep) {
+      fila.push(campo);
+      campo = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && texto[i + 1] === '\n') i++;
+      fila.push(campo);
+      filas.push(fila);
+      fila = [];
+      campo = '';
+    } else campo += ch;
+  }
+  if (campo || fila.length) {
+    fila.push(campo);
+    filas.push(fila);
+  }
+  return filas.filter((f) => f.some((c) => c.trim()));
+}
+
+// Lee un CSV con encabezados (id, nombre, region; acepta coma, punto y coma o tabulador).
+export function leerCsvPersonas(texto) {
+  const limpio = String(texto ?? '').replace(/^\uFEFF/, '');
+  const primera = limpio.split(/\r?\n/, 1)[0] ?? '';
+  const sep = [';', '\t', ','].reduce((a, b) => (primera.split(b).length > primera.split(a).length ? b : a), ',');
+  const [encabezado = [], ...filas] = filasCsv(limpio, sep);
+  const nombres = encabezado.map(sinAcentos);
+  const indice = Object.fromEntries(
+    Object.entries(COLUMNAS).map(([clave, alias]) => [clave, nombres.findIndex((n) => alias.includes(n))]),
+  );
+  if (indice.id < 0 || indice.nombre < 0) {
+    return { personas: [], errores: ['El archivo necesita las columnas "id" y "nombre" en la primera fila.'] };
+  }
+  const personas = [];
+  const errores = [];
+  filas.forEach((f, i) => {
+    const id = (f[indice.id] ?? '').trim();
+    const nombre = (f[indice.nombre] ?? '').trim();
+    if (!id || !nombre) {
+      errores.push(`Fila ${i + 2}: falta el id o el nombre`);
+      return;
+    }
+    personas.push({ id, nombre, region: indice.region >= 0 ? (f[indice.region] ?? '').trim() || null : null });
+  });
+  return { personas, errores };
+}

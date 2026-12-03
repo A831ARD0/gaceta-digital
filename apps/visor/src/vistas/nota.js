@@ -109,7 +109,7 @@ export function montar(contenedor, { api, config, usuario }, { id }) {
         pie.append(boton);
       }
       return h('li', { class: `tarjeta comentario${c.estado === 'pendiente' ? ' pendiente' : ''}` },
-        h('div', { class: 'autor' }, mio ? 'Tú' : c.autor, h('time', { datetime: c.fecha }, c.fecha ? hora(c.fecha) : '')),
+        h('div', { class: 'autor' }, mio ? 'Tú' : (c.autorNombre ?? c.autor), h('time', { datetime: c.fecha }, c.fecha ? hora(c.fecha) : '')),
         h('p', {}, c.texto),
         pie,
       );
@@ -117,7 +117,7 @@ export function montar(contenedor, { api, config, usuario }, { id }) {
 
     function formulario(ul) {
       const campo = h('textarea', { id: 'nuevo-comentario', rows: 2, maxlength: 500, required: true, placeholder: 'Felicita o comenta…' });
-      const estado = h('p', { class: 'pista', role: 'status' }, `Comentas como ${usuario.id}.`);
+      const estado = h('p', { class: 'pista', role: 'status' }, `Comentas como ${usuario.nombre ?? usuario.id}.`);
       const enviar = h('button', { type: 'submit', class: 'boton primario' }, 'Enviar');
       return h('form', {
         class: 'form-comentario',

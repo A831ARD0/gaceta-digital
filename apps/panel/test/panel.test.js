@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApi, createSesion, ErrorApi } from '../src/api.js';
-import { mergeConfig, palabrasDeTexto, textoDeParrafos } from '../src/formato.js';
+import { leerCsvPersonas, mergeConfig, palabrasDeTexto, textoDeParrafos } from '../src/formato.js';
 
 const almacen = () => {
   const m = new Map();
@@ -80,4 +80,16 @@ test('la configuración ignora colores y direcciones inválidas', () => {
   assert.equal(c.visorUrl, '');
   assert.equal(c.orgName, 'Org');
   assert.equal(mergeConfig({ visorUrl: 'https://gaceta.ejemplo.org/' }).visorUrl, 'https://gaceta.ejemplo.org');
+});
+
+test('lee el directorio desde CSV con comas, punto y coma y comillas', () => {
+  const coma = leerCsvPersonas('\uFEFFId,Nombre completo,Región\r\ne-1,"López, Ana",Norte\r\ne-2,Beto Ruiz,\r\n\r\n,Sin id,Sur\n');
+  assert.deepEqual(coma.personas, [
+    { id: 'e-1', nombre: 'López, Ana', region: 'Norte' },
+    { id: 'e-2', nombre: 'Beto Ruiz', region: null },
+  ]);
+  assert.equal(coma.errores.length, 1);
+  const puntoYComa = leerCsvPersonas('numero;nombre\n7;"Carla ""Cari"" Díaz"');
+  assert.deepEqual(puntoYComa.personas, [{ id: '7', nombre: 'Carla "Cari" Díaz', region: null }]);
+  assert.match(leerCsvPersonas('a,b\n1,2').errores[0], /columnas/);
 });

@@ -17,7 +17,9 @@ export default async function rutasPublicas(app, { store, config }) {
   app.get('/v1/yo', async (request, reply) => {
     const usuario = usuarioDe(request);
     if (!usuario) return reply.code(401).send({ error: 'Sin sesión' });
-    return usuario;
+    // El nombre del directorio tiene prioridad sobre el del token.
+    const persona = await store.getPersona(usuario.id);
+    return { ...usuario, nombre: persona?.nombre ?? usuario.nombre };
   });
 
   app.get('/v1/ediciones', async () => ({ data: await store.listEdiciones() }));
@@ -67,6 +69,7 @@ export default async function rutasPublicas(app, { store, config }) {
     const comentario = await store.addComentario(nota.id, {
       id: randomUUID(),
       autor: usuario.id,
+      autorNombre: usuario.nombre,
       texto,
       fecha: new Date().toISOString(),
       // Con moderación previa el comentario espera la aprobación del panel.

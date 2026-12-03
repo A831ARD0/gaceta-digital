@@ -5,7 +5,10 @@ const LIMITE_MODERACION = 200;
 const EDICION = `e.id, e.numero, e.titulo, to_char(e.publicada_en, 'YYYY-MM-DD') AS "publicadaEn", e.pdf_url AS "pdfUrl"`;
 const NOTA = `n.id, n.edicion_id AS "edicionId", n.pagina, n.seccion, n.titulo, n.region, n.resumen`;
 const TOTAL = `(SELECT count(*)::int FROM comentarios c WHERE c.nota_id = n.id AND c.estado = 'publicado') AS "totalComentarios"`;
-const COMENTARIO = `c.id, c.autor, c.texto, c.fecha, c.estado`;
+// El nombre del directorio manda; si no está, el que traía el token al comentar.
+const COMENTARIO = `c.id, c.autor,
+  coalesce((SELECT p.nombre FROM personas p WHERE p.id = c.autor), c.autor_nombre) AS "autorNombre",
+  c.texto, c.fecha, c.estado`;
 const N_REPORTES = `(SELECT count(*)::int FROM reportes r WHERE r.comentario_id = c.id)`;
 const FILTRO_MODERACION = {
   revisar: `c.estado = 'pendiente' OR EXISTS (SELECT 1 FROM reportes r WHERE r.comentario_id = c.id)`,
@@ -108,11 +111,12 @@ export function createPgStore(pool) {
           ORDER BY c.fecha, c.id`,
         [notaId, usuarioId ?? null],
       ),
-    addComentario: (notaId, { id, autor, texto, fecha, estado = 'publicado' }) =>
+    addComentario: (notaId, { id, autor, autorNombre = null, texto, fecha, estado = 'publicado' }) =>
       uno(
-        `INSERT INTO comentarios AS c (id, nota_id, autor, texto, fecha, estado) VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO comentarios AS c (id, nota_id, autor, autor_nombre, texto, fecha, estado)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING ${COMENTARIO}`,
-        [id, notaId, autor, texto, fecha, estado],
+        [id, notaId, autor, autorNombre, texto, fecha, estado],
       ),
     getComentario: (id) =>
       uno(
@@ -207,7 +211,49 @@ export function createPgStore(pool) {
       };
     },
 
+    getPersona: (id) => uno('SELECT id, nombre, region FROM personas WHERE id = $1', [id]),
+
     // ---- Panel editorial ----
+    // Carga el directorio en una transacción. Con reemplazar, quien no venga en la lista se borra.
+    async guardarPersonas(lista, { reemplazar = false } = {}) {
+      const cliente = await pool.connect();
+      try {
+        await cliente.query('BEGIN');
+        const ids = lista.map((p) => p.id);
+        let borradas = 0;
+        if (reemplazar) {
+          borradas = (await cliente.query('DELETE FROM personas WHERE NOT (id = ANY($1::text[]))', [ids])).rowCount;
+        }
+        await cliente.query(
+          `INSERT INTO personas (id, nombre, region)
+           SELECT * FROM unnest($1::text[], $2::text[], $3::text[])
+           ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre, region = EXCLUDED.region, actualizado = now()`,
+          [ids, lista.map((p) => p.nombre), lista.map((p) => p.region ?? null)],
+        );
+        const { rows } = await cliente.query('SELECT count(*)::int AS n FROM personas');
+        await cliente.query('COMMIT');
+        return { guardadas: lista.length, borradas, total: rows[0].n };
+      } catch (err) {
+        await cliente.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        cliente.release();
+      }
+    },
+    async listPersonas(consulta = '', limite = 50) {
+      const q = consulta.trim();
+      const [data, total] = await Promise.all([
+        todos(
+          `SELECT id, nombre, region FROM personas
+            WHERE $1 = '' OR unaccent(concat_ws(' ', id, nombre, region)) ILIKE '%' || unaccent($2) || '%'
+            ORDER BY nombre, id LIMIT $3`,
+          [q, literalLike(q), limite],
+        ),
+        uno('SELECT count(*)::int AS n FROM personas'),
+      ]);
+      return { total: total.n, data };
+    },
+
     panelComentarios: (filtro = 'revisar') =>
       todos(
         `SELECT ${COMENTARIO}, c.moderado_en AS "moderadoEn", ${N_REPORTES} AS reportes,

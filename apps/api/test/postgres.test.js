@@ -45,7 +45,7 @@ test('los datos sobreviven a un reinicio de la API', opciones, async () => {
 
 test('las migraciones se aplican una sola vez', opciones, async () => {
   await limpiar();
-  assert.deepEqual(await migrar(pool), ['001-inicial.sql', '002-panel.sql', '003-moderacion.sql']);
+  assert.deepEqual(await migrar(pool), ['001-inicial.sql', '002-panel.sql', '003-moderacion.sql', '004-personas.sql']);
   assert.deepEqual(await migrar(pool), []);
 });
 
@@ -57,7 +57,7 @@ test('al actualizar, las ediciones que ya existían siguen publicadas', opciones
   await pool.query('CREATE TABLE migraciones (nombre text PRIMARY KEY, aplicada timestamptz NOT NULL DEFAULT now())');
   await pool.query("INSERT INTO migraciones (nombre) VALUES ('001-inicial.sql')");
   await pool.query("INSERT INTO ediciones (id, titulo, publicada_en, pdf_url) VALUES ('vieja', 'Vieja', '2026-01-01', '/x.pdf')");
-  assert.deepEqual(await migrar(pool), ['002-panel.sql', '003-moderacion.sql']);
+  assert.deepEqual(await migrar(pool), ['002-panel.sql', '003-moderacion.sql', '004-personas.sql']);
   const { rows } = await pool.query("SELECT estado FROM ediciones WHERE id = 'vieja'");
   assert.equal(rows[0].estado, 'publicada');
   // Las nuevas nacen como borrador.

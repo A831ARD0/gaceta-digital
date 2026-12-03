@@ -98,7 +98,7 @@ for (const motor of motores) {
   test('/v1/yo devuelve al lector con sesión', async () => {
     const app = await nuevaApp();
     assert.equal((await app.inject('/v1/yo')).statusCode, 401);
-    assert.deepEqual((await app.inject({ url: '/v1/yo', headers: bearer() })).json(), { id: 'u-7', region: 'Centro' });
+    assert.deepEqual((await app.inject({ url: '/v1/yo', headers: bearer() })).json(), { id: 'u-7', region: 'Centro', nombre: null });
   });
   });
 }

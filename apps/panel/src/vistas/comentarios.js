@@ -90,7 +90,7 @@ export function montar(raiz, { api, avisar, pendientes, config }) {
         c.reportes ? h('span', { class: 'estado estado-reportes' }, plural(c.reportes, 'reporte', 'reportes')) : null,
       ),
       h('p', { class: 'texto' }, c.texto),
-      h('p', { class: 'meta tenue' }, `${c.autor} · ${fechaHora(c.fecha)} · `, enlaceNota, c.edicion ? ` · ${c.edicion}` : ''),
+      h('p', { class: 'meta tenue' }, `${c.autorNombre ? `${c.autorNombre} (${c.autor})` : c.autor} · ${fechaHora(c.fecha)} · `, enlaceNota, c.edicion ? ` · ${c.edicion}` : ''),
       acciones,
     );
   }

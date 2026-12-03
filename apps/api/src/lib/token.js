@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 // Token de sesión que firma la app móvil de la organización (JWT HS256).
-// Claims esperados: sub (id del usuario), region (opcional), iat, exp.
+// Claims esperados: sub (id del usuario), region y nombre (opcionales), iat, exp.
 // Vida máxima aceptada: 10 minutos, para que un enlace copiado no sirva después.
 const MAX_TTL_SECONDS = 600;
 
@@ -42,5 +42,7 @@ export function verifyToken(token, secret, now = Math.floor(Date.now() / 1000), 
   if (typeof claims.exp !== 'number' || claims.exp <= now) return null;
   if (typeof claims.iat !== 'number' || claims.exp - claims.iat > maxTtl) return null;
 
-  return { id: claims.sub, region: claims.region ?? null };
+  // nombre es opcional: la app puede mandarlo para mostrarlo en los comentarios.
+  const nombre = typeof claims.nombre === 'string' ? claims.nombre.trim().slice(0, 120) : '';
+  return { id: claims.sub, region: claims.region ?? null, nombre: nombre || null };
 }

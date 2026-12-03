@@ -7,7 +7,14 @@ const now = 1_800_000_000;
 
 test('acepta un token válido', () => {
   const t = signToken({ sub: 'u-1', region: 'Norte', iat: now, exp: now + 300 }, SECRET);
-  assert.deepEqual(verifyToken(t, SECRET, now), { id: 'u-1', region: 'Norte' });
+  assert.deepEqual(verifyToken(t, SECRET, now), { id: 'u-1', region: 'Norte', nombre: null });
+});
+
+test('lee el nombre opcional del token', () => {
+  const t = signToken({ sub: 'u-1', nombre: '  Ana López ', iat: now, exp: now + 300 }, SECRET);
+  assert.equal(verifyToken(t, SECRET, now).nombre, 'Ana López');
+  const raro = signToken({ sub: 'u-1', nombre: { x: 1 }, iat: now, exp: now + 300 }, SECRET);
+  assert.equal(verifyToken(raro, SECRET, now).nombre, null);
 });
 
 test('rechaza firma con otra clave', () => {

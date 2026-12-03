@@ -201,6 +201,10 @@ progress { width: 100%; height: 10px; accent-color: var(--primario); }
 .estado-publicado { background: #e3f3ea; color: var(--bien); }
 .estado-reportes { background: #fbe9e7; color: var(--mal); }
 
+.casilla { display: flex; gap: 8px; align-items: center; font-weight: 400; font-size: 14px; }
+.casilla input { width: auto; }
+input[type=search] { margin-bottom: 12px; }
+
 @media (max-width: 560px) {
   .item { flex-direction: column; align-items: stretch; }
 }

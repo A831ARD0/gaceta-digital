@@ -62,7 +62,7 @@ El servidor debe responder `index.html` en cualquier ruta (el `nginx.conf` inclu
 
 ## Comentarios
 
-Con sesión, el lector ve los comentarios publicados y los suyos que esperan revisión (marcados «En revisión»). Puede reportar los comentarios de otros; el equipo editorial los revisa en el panel.
+Con sesión, el lector ve los comentarios publicados y los suyos que esperan revisión (marcados «En revisión»). Cada comentario muestra el nombre de su autor (del directorio de personas o del token). Puede reportar los comentarios de otros; el equipo editorial los revisa en el panel.
 
 ## Gestos
 
@@ -71,5 +71,4 @@ StPageFlip se configura con `useMouseEvents: false` y `src/gestos.js` maneja los
 ## Pendiente
 
 - Modo sin conexión (PWA).
-- Nombres de los autores de comentarios (hoy se muestra el identificador del token; vendrá del directorio de personal).
 - La sesión vive en memoria: al recargar la página se pierde hasta que la app mande otro token.

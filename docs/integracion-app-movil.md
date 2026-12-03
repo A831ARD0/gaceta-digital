@@ -6,9 +6,9 @@ La gaceta es pública. Cuando se abre desde la app móvil de la organización, d
 
 1. El servidor de la app genera un token JWT **HS256** con la clave compartida `APP_TOKEN_SECRET`:
    ```json
-   { "sub": "id-del-usuario", "region": "Norte", "iat": 1764720000, "exp": 1764720300 }
+   { "sub": "id-del-usuario", "nombre": "Ana López", "region": "Norte", "iat": 1764720000, "exp": 1764720300 }
    ```
-   Vida máxima: 10 minutos.
+   Vida máxima: 10 minutos. `nombre` y `region` son opcionales. El nombre aparece en los comentarios de la persona; si la organización carga su directorio en el panel (sección **Personas**), el nombre del directorio tiene prioridad. El `sub` debe ser el mismo id que se usa en ese directorio.
 2. La app abre el visor en una vista web con el token en el fragmento de la dirección:
    ```
    https://gaceta.ejemplo.org/#token=<token>

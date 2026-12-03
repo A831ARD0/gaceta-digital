@@ -4,6 +4,7 @@ import * as entrar from './vistas/entrar.js';
 import * as ediciones from './vistas/ediciones.js';
 import * as edicion from './vistas/edicion.js';
 import * as comentarios from './vistas/comentarios.js';
+import * as personas from './vistas/personas.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -61,10 +62,11 @@ const ctx = { api, config, avisar, pendientes, ir: (ruta) => (location.hash = ru
 // Rutas con # para que el panel funcione en cualquier servidor estático.
 function leerRuta() {
   if (location.hash === '#/comentarios') return { vista: 'comentarios' };
+  if (location.hash === '#/personas') return { vista: 'personas' };
   const [, vista, id] = location.hash.match(/^#\/(edicion)\/(.+)$/) ?? [];
   return vista ? { vista, id: decodeURIComponent(id) } : { vista: 'ediciones' };
 }
-const VISTAS = { ediciones, edicion, comentarios };
+const VISTAS = { ediciones, edicion, comentarios, personas };
 
 let desmontar = null;
 
@@ -75,7 +77,7 @@ function mostrar() {
   menu.hidden = !sesion.token;
   if (!sesion.token) return entrar.montar(principal, ctx, mostrar);
   const ruta = leerRuta();
-  const seccion = ruta.vista === 'comentarios' ? 'comentarios' : 'ediciones';
+  const seccion = ruta.vista === 'edicion' ? 'ediciones' : ruta.vista;
   for (const a of menu.querySelectorAll('[data-seccion]')) {
     if (a.dataset.seccion === seccion) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');

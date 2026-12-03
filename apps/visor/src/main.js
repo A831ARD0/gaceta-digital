@@ -40,7 +40,7 @@ let turno = 0;
 async function actualizarUsuario() {
   ctx.usuario = await api.yo();
   const chip = $('[data-usuario]');
-  chip.textContent = ctx.usuario ? ctx.usuario.id : '';
+  chip.textContent = ctx.usuario ? (ctx.usuario.nombre ?? ctx.usuario.id) : '';
   chip.hidden = !ctx.usuario;
 }
 

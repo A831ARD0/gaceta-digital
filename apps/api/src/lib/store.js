@@ -23,6 +23,7 @@ export function createMemoryStore(datos = ejemplo()) {
     comentarios: (n.comentarios ?? []).map((c) => ({ estado: 'publicado', moderadoEn: null, ...c })),
   }));
   const reportes = new Map(); // comentarioId -> Set(usuarioId)
+  const personas = new Map(); // id -> { id, nombre, region }
   let trivias = datos.trivias.map((t, i) => ({ orden: i, ...t }));
   let sopas = [...datos.sopas];
   const eventos = [];
@@ -51,7 +52,15 @@ export function createMemoryStore(datos = ejemplo()) {
   const publicados = (comentarios) => comentarios.filter((c) => c.estado === 'publicado').length;
   const resumenNota = ({ comentarios, cuerpo, orden, ...n }) => ({ ...n, totalComentarios: publicados(comentarios) });
   const notaCompleta = ({ comentarios, ...n }) => ({ ...n, totalComentarios: publicados(comentarios) });
-  const vistaComentario = ({ id, autor, texto, fecha, estado }) => ({ id, autor, texto, fecha, estado });
+  // El nombre del directorio manda; si no está, el que traía el token al comentar.
+  const vistaComentario = ({ id, autor, autorNombre, texto, fecha, estado }) => ({
+    id,
+    autor,
+    autorNombre: personas.get(autor)?.nombre ?? autorNombre ?? null,
+    texto,
+    fecha,
+    estado,
+  });
   const buscarComentario = (id) => {
     for (const nota of notas) {
       const c = nota.comentarios.find((x) => x.id === id);
@@ -95,8 +104,8 @@ export function createMemoryStore(datos = ejemplo()) {
         .map(({ n, e }) => ({ ...resumenNota(n), edicion: e.titulo }));
     },
 
-    addComentario: (notaId, { id, autor, texto, fecha, estado = 'publicado' }) => {
-      const c = { id, autor, texto, fecha, estado, moderadoEn: null };
+    addComentario: (notaId, { id, autor, autorNombre = null, texto, fecha, estado = 'publicado' }) => {
+      const c = { id, autor, autorNombre, texto, fecha, estado, moderadoEn: null };
       notas.find((n) => n.id === notaId).comentarios.push(c);
       return vistaComentario(c);
     },
@@ -185,7 +194,33 @@ export function createMemoryStore(datos = ejemplo()) {
       return { total, identificadas, porCiudad };
     },
 
+    getPersona: (id) => personas.get(id) ?? null,
+
     // ---- Panel editorial ----
+    // Carga el directorio. Con reemplazar, quien no venga en la lista se borra.
+    guardarPersonas: (lista, { reemplazar = false } = {}) => {
+      let borradas = 0;
+      if (reemplazar) {
+        const nuevas = new Set(lista.map((p) => p.id));
+        for (const id of personas.keys()) {
+          if (!nuevas.has(id)) {
+            personas.delete(id);
+            borradas++;
+          }
+        }
+      }
+      for (const p of lista) personas.set(p.id, { id: p.id, nombre: p.nombre, region: p.region ?? null });
+      return { guardadas: lista.length, borradas, total: personas.size };
+    },
+    listPersonas: (consulta = '', limite = 50) => {
+      const q = normalizar(consulta).trim();
+      const todas = [...personas.values()].filter((p) => !q || normalizar(`${p.id} ${p.nombre} ${p.region ?? ''}`).includes(q));
+      return {
+        total: personas.size,
+        data: todas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).slice(0, limite),
+      };
+    },
+
     panelComentarios: (filtro = 'revisar') => {
       const lista = [];
       for (const nota of notas) {

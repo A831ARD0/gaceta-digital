@@ -69,6 +69,8 @@ export function createApi({ base = '', sesion, alCaducar = () => {}, fetchFn = (
     guardarSopa: (edicionId, datos) => pedir(`/v1/panel/ediciones/${r(edicionId)}/sopa`, { method: 'PUT', body: datos }),
     borrarSopa: (edicionId) => pedir(`/v1/panel/ediciones/${r(edicionId)}/sopa`, { method: 'DELETE' }),
     metricas: () => pedir('/v1/metricas/visitas'),
+    personas: (q = '') => pedir(`/v1/panel/personas?q=${encodeURIComponent(q)}`),
+    importarPersonas: (personas, reemplazar) => pedir('/v1/panel/personas', { method: 'POST', body: { personas, reemplazar } }),
     comentarios: (filtro = 'revisar') => pedir(`/v1/panel/comentarios?filtro=${encodeURIComponent(filtro)}`),
     moderar: (id, estado) => pedir(`/v1/panel/comentarios/${r(id)}`, { method: 'PATCH', body: { estado } }),
 
