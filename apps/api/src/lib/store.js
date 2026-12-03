@@ -25,6 +25,9 @@ export function createMemoryStore(datos = ejemplo()) {
   const reportes = new Map(); // comentarioId -> Set(usuarioId)
   const personas = new Map(); // id -> { id, nombre, region }
   const usuariosPanel = new Map(); // id -> cuenta del panel (con hash y versión)
+  let bitacora = []; // de la más vieja a la más nueva
+  let siguienteBitacora = 1;
+  const MAX_BITACORA = 50000;
   const sinHash = ({ hash, version, ...u }) => u;
   let trivias = datos.trivias.map((t, i) => ({ orden: i, ...t }));
   let sopas = [...datos.sopas];
@@ -221,6 +224,21 @@ export function createMemoryStore(datos = ejemplo()) {
       return sinHash(u);
     },
     contarAdminsActivos: () => [...usuariosPanel.values()].filter((u) => u.activo && u.rol === 'admin').length,
+    // ---- Bitácora ----
+    registrarBitacora: (entrada) => {
+      bitacora.push({ id: siguienteBitacora++, fecha: new Date().toISOString(), ...entrada });
+      if (bitacora.length > MAX_BITACORA) bitacora = bitacora.slice(-MAX_BITACORA);
+    },
+    // De la más nueva a la más vieja; `antes` es el id desde donde seguir (paginación).
+    listBitacora: ({ antes, cuentaId, tipo, limite }) => {
+      const data = [];
+      for (let i = bitacora.length - 1; i >= 0 && data.length < limite; i--) {
+        const b = bitacora[i];
+        if ((antes && b.id >= antes) || (cuentaId && b.cuentaId !== cuentaId) || (tipo && b.tipo !== tipo)) continue;
+        data.push({ ...b });
+      }
+      return data;
+    },
     registrarAccesoPanel: (id) => {
       const u = usuariosPanel.get(id);
       if (u) u.ultimoAcceso = new Date().toISOString();

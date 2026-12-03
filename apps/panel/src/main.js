@@ -7,6 +7,7 @@ import * as comentarios from './vistas/comentarios.js';
 import * as personas from './vistas/personas.js';
 import * as usuarios from './vistas/usuarios.js';
 import * as cuenta from './vistas/cuenta.js';
+import * as bitacora from './vistas/bitacora.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -68,15 +69,15 @@ function cerrarSesion() {
 const ctx = { api, config, avisar, pendientes, sesion, salir: cerrarSesion, ir: (ruta) => (location.hash = ruta) };
 
 // Rutas con # para que el panel funcione en cualquier servidor estático.
-const SIMPLES = { '#/comentarios': 'comentarios', '#/personas': 'personas', '#/usuarios': 'usuarios', '#/cuenta': 'cuenta' };
+const SIMPLES = { '#/comentarios': 'comentarios', '#/personas': 'personas', '#/usuarios': 'usuarios', '#/bitacora': 'bitacora', '#/cuenta': 'cuenta' };
 function leerRuta() {
   if (SIMPLES[location.hash]) return { vista: SIMPLES[location.hash] };
   const [, vista, id] = location.hash.match(/^#\/(edicion)\/(.+)$/) ?? [];
   return vista ? { vista, id: decodeURIComponent(id) } : { vista: 'ediciones' };
 }
-const VISTAS = { ediciones, edicion, comentarios, personas, usuarios, cuenta };
+const VISTAS = { ediciones, edicion, comentarios, personas, usuarios, bitacora, cuenta };
 // Permiso que pide cada vista; "cuenta" la ve cualquiera con sesión.
-const PERMISO = { ediciones: 'ediciones', edicion: 'ediciones', comentarios: 'comentarios', personas: 'personas', usuarios: 'usuarios' };
+const PERMISO = { ediciones: 'ediciones', edicion: 'ediciones', comentarios: 'comentarios', personas: 'personas', usuarios: 'usuarios', bitacora: 'bitacora' };
 const INICIO = [['ediciones', '#/'], ['comentarios', '#/comentarios'], ['usuarios', '#/usuarios']];
 
 let desmontar = null;

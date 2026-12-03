@@ -24,7 +24,7 @@ components:
         usuario: { type: [string, 'null'] }
         nombre: { type: string }
         rol: { type: string, enum: [admin, editor, moderador] }
-        permisos: { type: array, items: { type: string, enum: [ediciones, comentarios, personas, usuarios, metricas] } }
+        permisos: { type: array, items: { type: string, enum: [ediciones, comentarios, personas, usuarios, bitacora, metricas] } }
         maestra: { type: boolean }
     CuentaPanel:
       type: object
@@ -380,6 +380,40 @@ paths:
         '201': { description: Cuenta creada, content: { application/json: { schema: { $ref: '#/components/schemas/CuentaPanel' } } } }
         '400': { description: Datos inválidos }
         '409': { description: El usuario ya existe }
+  /v1/panel/bitacora:
+    get:
+      summary: Bitácora del panel (permiso bitacora)
+      description: De lo más nuevo a lo más viejo, 50 por página. Nunca incluye contraseñas ni el texto de lo editado.
+      security: [ { sesionPanel: [] } ]
+      parameters:
+        - { name: cuenta, in: query, schema: { type: string }, description: Id de la cuenta, o "maestra" }
+        - { name: tipo, in: query, schema: { type: string, enum: [sesion, cuenta, usuario, edicion, nota, trivia, sopa, comentario, personas] } }
+        - { name: antes, in: query, schema: { type: integer }, description: Valor de "siguiente" de la página anterior }
+      responses:
+        '200':
+          description: Registros
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        fecha: { type: string, format: date-time }
+                        cuentaId: { type: [string, 'null'] }
+                        cuentaNombre: { type: [string, 'null'], description: Nombre al momento del cambio }
+                        accion: { type: string, example: edicion.publicar }
+                        tipo: { type: string }
+                        objetoId: { type: [string, 'null'] }
+                        titulo: { type: [string, 'null'] }
+                        detalle: { type: [object, 'null'], description: Qué cambió (campos, rol, estado); nunca valores de texto ni contraseñas }
+                  siguiente: { type: [integer, 'null'] }
+                  tipos: { type: array, items: { type: string } }
+        '403': { description: Sin permiso }
   /v1/panel/usuarios/{id}:
     patch:
       summary: Cambiar nombre, rol, estado o contraseña de una cuenta

@@ -45,7 +45,7 @@ for (const motor of motores) {
       assert.equal((await entrar('nadie', CONTRA)).statusCode, 401);
       const ana = await entrar('ANA.LOPEZ');
       assert.equal(ana.statusCode, 200);
-      assert.deepEqual(ana.json().cuenta.permisos, ['ediciones', 'comentarios', 'personas', 'usuarios', 'metricas']);
+      assert.deepEqual(ana.json().cuenta.permisos, ['ediciones', 'comentarios', 'personas', 'usuarios', 'bitacora', 'metricas']);
       const lista = (await pedir(bearer(ana.json().token), '/v1/panel/usuarios')).json();
       assert.equal(lista.data.length, 1);
       assert.ok(lista.data[0].ultimoAcceso);

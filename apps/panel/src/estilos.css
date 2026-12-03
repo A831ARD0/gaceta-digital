@@ -230,3 +230,14 @@ select {
 .ayuda { font-size: 13px; }
 .ayuda summary { cursor: pointer; }
 .ayuda p { margin: 6px 0 0; }
+
+/* ---- Bitácora ---- */
+.filtros-bitacora { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.bitacora .dia { font-size: 14px; color: var(--tenue); margin: 18px 0 8px; }
+.bitacora .dia::first-letter { text-transform: uppercase; }
+.registros { gap: 0; background: #fff; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; }
+.registro { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--borde); }
+.registro:first-child { border-top: 0; }
+.registro p { margin: 0; overflow-wrap: anywhere; }
+.registro time { font-size: 13px; padding-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 72px; }
+.registro.fallo { background: #fdf3f2; }

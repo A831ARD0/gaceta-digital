@@ -12,6 +12,7 @@ import {
   vistaCuenta,
 } from '../lib/panel-auth.js';
 import { contrasenaValida as contrasena, usuarioValido } from '../lib/cuentas.js';
+import { ACCIONES, LIMITE_BITACORA, TIPOS_BITACORA, entradaBitacora } from '../lib/bitacora.js';
 import { guardarPdf, borrarPdf, ErrorArchivo } from '../lib/archivos.js';
 import { FILTROS_MODERACION } from '../lib/store.js';
 import {
@@ -67,6 +68,7 @@ const PERMISOS = [
   [/^\/v1\/panel\/comentarios(\/|$)/, 'comentarios'],
   [/^\/v1\/panel\/personas(\/|$)/, 'personas'],
   [/^\/v1\/panel\/usuarios(\/|$)/, 'usuarios'],
+  [/^\/v1\/panel\/bitacora$/, 'bitacora'],
   [/^\/v1\/panel\/yo(\/|$)/, null],
 ];
 
@@ -95,6 +97,44 @@ export default async function rutasPanel(app, { store, config }) {
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: err.message });
     request.log.error(err);
     return reply.code(500).send({ error: 'Error interno' });
+  });
+
+  // ---- Bitácora ----
+  // Ninguna ruta que cambie datos puede quedar sin descripción: si falta, la API no arranca.
+  const MUTAN = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+  const accionDe = (request) => ACCIONES[`${request.method} ${request.routeOptions.url}`];
+  app.addHook('onRoute', (ruta) => {
+    for (const metodo of [ruta.method].flat()) {
+      if (MUTAN.has(metodo) && ruta.url.startsWith('/v1/panel/') && !ACCIONES[`${metodo} ${ruta.url}`]) {
+        throw new Error(`La ruta ${metodo} ${ruta.url} no está descrita en src/lib/bitacora.js`);
+      }
+    }
+  });
+  // Lo que se va a borrar se lee antes, para guardar su título.
+  app.addHook('preHandler', async (request) => {
+    const accion = accionDe(request);
+    if (accion?.antes) request.antesBitacora = await accion.antes(request, store);
+  });
+  // Se registra al responder y solo si salió bien (o un intento fallido de entrar).
+  app.addHook('onSend', async (request, reply, payload) => {
+    const accion = accionDe(request);
+    const status = reply.statusCode;
+    if (!accion || !(status < 300 || (accion.registrarFallos && status === 401))) return payload;
+    try {
+      let res = null;
+      if (typeof payload === 'string' && payload) {
+        try {
+          res = JSON.parse(payload);
+        } catch {
+          /* respuesta sin JSON */
+        }
+      }
+      const descripcion = accion.describir({ req: request, res, status, antes: request.antesBitacora });
+      if (descripcion) await store.registrarBitacora(entradaBitacora(descripcion, request.cuenta));
+    } catch (err) {
+      request.log.error({ err }, 'No se pudo registrar en la bitácora');
+    }
+    return payload;
   });
 
   app.addHook('onRequest', async (request, reply) => {
@@ -160,6 +200,19 @@ export default async function rutasPanel(app, { store, config }) {
     await store.actualizarUsuarioPanel(guardada.id, { hash: await hashContrasena(nueva) });
     // Las otras sesiones de esta cuenta se cierran; esta recibe un token nuevo.
     return sesionDe(guardada, guardada.version + 1);
+  });
+
+  app.get('/v1/panel/bitacora', async (request) => {
+    const q = request.query ?? {};
+    const antes = Number.parseInt(q.antes, 10);
+    const filtros = {
+      antes: Number.isSafeInteger(antes) && antes > 0 ? antes : null,
+      cuentaId: typeof q.cuenta === 'string' && q.cuenta ? q.cuenta.slice(0, 64) : null,
+      tipo: TIPOS_BITACORA.includes(q.tipo) ? q.tipo : null,
+      limite: LIMITE_BITACORA,
+    };
+    const data = await store.listBitacora(filtros);
+    return { data, siguiente: data.length === LIMITE_BITACORA ? data.at(-1).id : null, tipos: TIPOS_BITACORA };
   });
 
   // ---- Usuarios del panel (solo administración) ----

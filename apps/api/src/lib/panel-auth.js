@@ -12,7 +12,7 @@ const CLAVES_DE_EJEMPLO = new Set(['cambia-esta-clave']);
 export const MAESTRA = 'maestra';
 
 export const ROLES = Object.freeze({
-  admin: Object.freeze(['ediciones', 'comentarios', 'personas', 'usuarios', 'metricas']),
+  admin: Object.freeze(['ediciones', 'comentarios', 'personas', 'usuarios', 'bitacora', 'metricas']),
   editor: Object.freeze(['ediciones', 'metricas']),
   moderador: Object.freeze(['comentarios']),
 });

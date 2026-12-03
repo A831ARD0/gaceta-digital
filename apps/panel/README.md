@@ -15,7 +15,7 @@ Cada persona entra con su usuario y contraseña. Su rol decide qué secciones ve
 
 | Rol | Puede |
 | --- | --- |
-| Administración | Todo: ediciones, comentarios, personas, usuarios y métricas |
+| Administración | Todo: ediciones, comentarios, personas, usuarios, bitácora y métricas |
 | Edición | Ediciones, notas, juegos y métricas |
 | Moderación | Solo comentarios |
 
@@ -24,6 +24,12 @@ Cada persona entra con su usuario y contraseña. Su rol decide qué secciones ve
 - **Cambios:** cambiar el rol o desactivar una cuenta aplica en la siguiente acción de esa persona. «Nueva contraseña» genera otra y cierra sus sesiones abiertas.
 - Siempre debe quedar al menos una cuenta de administración activa.
 - **Si nadie de administración puede entrar**, desde el servidor (con `DATABASE_URL`) se crea o restablece una cuenta: `npm run panel:admin -w @gaceta/api -- <usuario> "Nombre"`. En Docker: `docker compose exec api npm run panel:admin -- <usuario> "Nombre"`. Pide la contraseña sin mostrarla.
+
+## Bitácora
+
+La pestaña **Bitácora** (solo Administración) muestra quién hizo cada cambio y cuándo: ediciones publicadas o borradas, notas y preguntas editadas, comentarios moderados, importaciones del directorio, altas y cambios de cuentas, entradas al panel e intentos fallidos de entrar. Se filtra por persona y por tipo.
+
+No guarda contraseñas ni el texto de lo editado: solo qué campos cambiaron. Guarda el nombre de la cuenta en ese momento, así que la historia no cambia si después se renombra o desactiva.
 
 ## Comentarios
 

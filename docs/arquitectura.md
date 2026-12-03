@@ -5,7 +5,7 @@
 | Componente | Qué hace |
 | --- | --- |
 | Visor (`apps/visor`) | Lectura hojeable, notas, juegos y archivo. PWA, funciona sin cuenta. |
-| Panel (`apps/panel`) | Publicación de ediciones (borrador → publicada), PDF, notas, trivia, sopa de letras, moderación, directorio de personas y cuentas con roles (administración, edición, moderación). |
+| Panel (`apps/panel`) | Publicación de ediciones (borrador → publicada), PDF, notas, trivia, sopa de letras, moderación, directorio de personas, cuentas con roles (administración, edición, moderación) y bitácora de cambios. |
 | API (`apps/api`) | Ediciones, notas, eventos de lectura, comentarios y reacciones. |
 | Base de datos | PostgreSQL: contenido, eventos y métricas agregadas. |
 | Avisos | Correo y notificaciones push. Sin WhatsApp. |

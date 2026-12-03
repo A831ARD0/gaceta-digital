@@ -76,6 +76,13 @@ export function createApi({ base = '', sesion, alCaducar = () => {}, fetchFn = (
       return s;
     },
     usuarios: () => pedir('/v1/panel/usuarios'),
+    bitacora: ({ cuenta, tipo, antes } = {}) => {
+      const q = new URLSearchParams();
+      if (cuenta) q.set('cuenta', cuenta);
+      if (tipo) q.set('tipo', tipo);
+      if (antes) q.set('antes', String(antes));
+      return pedir(`/v1/panel/bitacora${q.size ? `?${q}` : ''}`);
+    },
     crearUsuario: (datos) => pedir('/v1/panel/usuarios', { method: 'POST', body: datos }),
     cambiarUsuario: (id, datos) => pedir(`/v1/panel/usuarios/${r(id)}`, { method: 'PATCH', body: datos }),
     ediciones: async () => (await pedir('/v1/panel/ediciones')).data,

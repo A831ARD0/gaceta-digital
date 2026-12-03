@@ -28,11 +28,11 @@ Cada cuenta tiene un rol, y cada sección pide un permiso (403 si la cuenta no l
 
 | Rol | Permisos |
 | --- | --- |
-| `admin` | `ediciones`, `comentarios`, `personas`, `usuarios`, `metricas` |
+| `admin` | `ediciones`, `comentarios`, `personas`, `usuarios`, `bitacora`, `metricas` |
 | `editor` | `ediciones`, `metricas` |
 | `moderador` | `comentarios` |
 
-`ediciones` cubre ediciones, PDF, notas, orden, trivia y sopa. La cuenta y su rol se leen en cada petición: desactivar o cambiar el rol aplica de inmediato, y cambiar la contraseña cierra las demás sesiones. `PANEL_CLAVE` firma las sesiones y, solo mientras no exista ninguna cuenta `admin` activa, sirve para entrar (sin `usuario`) y crear la primera. Para recuperar el acceso desde el servidor: `npm run panel:admin -- <usuario> "Nombre"` (requiere `DATABASE_URL`; pide la contraseña).
+`ediciones` cubre ediciones, PDF, notas, orden, trivia y sopa. Cada cambio que sale bien (y cada intento fallido de entrar) queda en la bitácora; las descripciones viven en `src/lib/bitacora.js` y la API no arranca si una ruta del panel que cambia datos no tiene la suya. La cuenta y su rol se leen en cada petición: desactivar o cambiar el rol aplica de inmediato, y cambiar la contraseña cierra las demás sesiones. `PANEL_CLAVE` firma las sesiones y, solo mientras no exista ninguna cuenta `admin` activa, sirve para entrar (sin `usuario`) y crear la primera. Para recuperar el acceso desde el servidor: `npm run panel:admin -- <usuario> "Nombre"` (requiere `DATABASE_URL`; pide la contraseña).
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
@@ -40,6 +40,7 @@ Cada cuenta tiene un rol, y cada sección pide un permiso (403 si la cuenta no l
 | GET | `/v1/panel/yo` | Cuenta de la sesión con su rol y permisos |
 | PUT | `/v1/panel/yo/contrasena` | Cambia la propia contraseña (`{ actual, nueva }`); devuelve una sesión nueva |
 | GET / POST | `/v1/panel/usuarios` | Lista las cuentas y roles / crea una (`{ usuario, nombre, rol, contrasena }`) |
+| GET | `/v1/panel/bitacora` | Quién hizo qué, de lo más nuevo a lo más viejo, de 50 en 50 (`?cuenta=<id>&tipo=<tipo>&antes=<siguiente>`) |
 | PATCH | `/v1/panel/usuarios/:id` | Cambia `nombre`, `rol`, `activo` o `contrasena` (409 si dejaría sin administración) |
 | GET / POST | `/v1/panel/ediciones` | Lista todas (también borradores) / crea un borrador |
 | GET / PATCH / DELETE | `/v1/panel/ediciones/:id` | Detalle con notas y juegos / cambia datos o `estado` / borra (solo borradores) |

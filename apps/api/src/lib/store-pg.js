@@ -235,6 +235,23 @@ export function createPgStore(pool) {
       ),
     contarAdminsActivos: async () =>
       (await uno(`SELECT count(*)::int AS n FROM usuarios_panel WHERE activo AND rol = 'admin'`)).n,
+    // ---- Bitácora ----
+    registrarBitacora: async (e) => {
+      await pool.query(
+        `INSERT INTO bitacora (cuenta_id, cuenta_nombre, accion, tipo, objeto_id, titulo, detalle)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [e.cuentaId, e.cuentaNombre, e.accion, e.tipo, e.objetoId, e.titulo, e.detalle],
+      );
+    },
+    listBitacora: ({ antes, cuentaId, tipo, limite }) =>
+      todos(
+        `SELECT id, fecha, cuenta_id AS "cuentaId", cuenta_nombre AS "cuentaNombre", accion, tipo,
+                objeto_id AS "objetoId", titulo, detalle
+           FROM bitacora
+          WHERE ($1::int IS NULL OR id < $1) AND ($2::text IS NULL OR cuenta_id = $2) AND ($3::text IS NULL OR tipo = $3)
+          ORDER BY id DESC LIMIT $4`,
+        [antes ?? null, cuentaId ?? null, tipo ?? null, limite],
+      ),
     registrarAccesoPanel: async (id) => {
       await pool.query('UPDATE usuarios_panel SET ultimo_acceso = now() WHERE id = $1', [id]);
     },

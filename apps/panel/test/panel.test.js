@@ -104,3 +104,19 @@ test('la contraseña al azar tiene 12 caracteres legibles en grupos de 4', () =>
   assert.notEqual(contrasenaAleatoria(), c);
   assert.equal(contrasenaAleatoria((n) => new Uint32Array(n)), 'aaaa-aaaa-aaaa');
 });
+
+test('la bitácora se lee como frases', async () => {
+  const { fraseBitacora, enlaceBitacora } = await import('../src/bitacora.js');
+  const b = (accion, extra = {}) => ({ accion, cuentaNombre: 'Ana', titulo: 'Marzo', tipo: accion.split('.')[0], objetoId: 'ed-1', ...extra });
+  assert.deepEqual(fraseBitacora(b('edicion.publicar')), { quien: 'Ana', que: 'publicó la edición «Marzo»' });
+  assert.equal(fraseBitacora(b('nota.editar', { detalle: { campos: ['titulo', 'cuerpo', 'pagina'] } })).que, 'editó la nota «Marzo» (título, texto y página)');
+  assert.equal(
+    fraseBitacora(b('usuario.editar', { titulo: 'Beto (beto)', detalle: { rol: 'moderador', contrasena: true } })).que,
+    'editó la cuenta de Beto (beto): le cambió el rol a Moderación y le restableció la contraseña',
+  );
+  assert.equal(fraseBitacora(b('sesion.fallo', { cuentaNombre: null, titulo: 'ana' })).quien, 'Alguien');
+  assert.equal(fraseBitacora(b('edicion.orden', { detalle: { notas: true, trivias: false } })).que, 'cambió el orden de las notas de la edición «Marzo»');
+  assert.equal(enlaceBitacora(b('edicion.publicar')), '#/edicion/ed-1');
+  assert.equal(enlaceBitacora(b('edicion.borrar')), null);
+  assert.equal(enlaceBitacora(b('nota.borrar', { detalle: { edicionId: 'ed 2' } })), '#/edicion/ed%202');
+});
