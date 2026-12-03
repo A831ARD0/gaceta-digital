@@ -64,11 +64,26 @@ El servidor debe responder `index.html` en cualquier ruta (el `nginx.conf` inclu
 
 Con sesión, el lector ve los comentarios publicados y los suyos que esperan revisión (marcados «En revisión»). Cada comentario muestra el nombre de su autor (del directorio de personas o del token). Puede reportar los comentarios de otros; el equipo editorial los revisa en el panel.
 
+## Lectura sin conexión
+
+En la versión compilada (`npm run build`), un service worker (`/sw.js`) permite leer sin internet:
+
+- **La app** se guarda completa al abrirla por primera vez: abre sin conexión en cualquier ruta (`/`, `/nota/<id>`, `/revista`…).
+- **Al abrir una edición en la revista** se guarda entera: su PDF, sus notas y sus juegos. Abajo de la revista aparece «✓ Disponible sin conexión», y en **Archivo** se marca. Se conservan las **3 ediciones** abiertas más recientemente; al abrir una cuarta se borra el PDF de la más antigua.
+- Con el **ahorro de datos** del celular activado no se descarga nada solo: aparece el botón «Guardar para leer sin conexión».
+- Lo demás que se lee (lista de ediciones, notas, juegos, ranking) se guarda al verlo, siempre con la versión más reciente cuando hay red; con red lenta, a los 4 segundos se muestra lo guardado.
+- **Nada personal se guarda**: no se guardan comentarios, búsquedas, `/v1/yo` ni respuestas pedidas con sesión (pueden traer reacciones propias). Comentar, reaccionar y jugar con puntos necesitan conexión.
+- Sin red aparece arriba «Sin conexión · Estás viendo lo guardado en este dispositivo».
+- Las versiones nuevas se activan solas; la anterior se conserva un tiempo para no romper una pestaña abierta.
+
+Para probarlo en local: `npm run build -w @gaceta/visor` y `npm run preview -w @gaceta/visor` (http://localhost:4173, con la API en el puerto 3000). En `npm run dev:visor` no hay service worker.
+
+Código: `src/sin-conexion/` (`reglas.js` tiene las reglas con pruebas; `sw.js` el service worker; `cliente.js` el lado de la página). `vite.config.js` arma `/sw.js` con la lista de archivos de cada versión.
+
 ## Gestos
 
 StPageFlip se configura con `useMouseEvents: false` y `src/gestos.js` maneja los punteros: con un dedo reenvía el arrastre a StPageFlip (mantiene el efecto de hoja), con dos dedos hace zoom, y con zoom un dedo mueve la vista. La matemática del zoom está en `src/zoom.js` y tiene pruebas.
 
 ## Pendiente
 
-- Modo sin conexión (PWA).
 - La sesión vive en memoria: al recargar la página se pierde hasta que la app mande otro token.

@@ -7,6 +7,7 @@ import * as nota from './vistas/nota.js';
 import * as juegos from './vistas/juegos.js';
 import * as archivo from './vistas/archivo.js';
 import * as noEncontrada from './vistas/no-encontrada.js';
+import { registrar } from './sin-conexion/cliente.js';
 
 // La revista carga PDF.js y StPageFlip; se descarga solo al abrirla.
 const VISTAS = {
@@ -31,6 +32,13 @@ $('[data-org]').textContent = config.orgName;
 $('[data-pub]').textContent = config.pubName;
 
 const principal = $('[data-vista]');
+
+// Lectura sin conexión: service worker y aviso cuando no hay red.
+registrar();
+const avisoRed = () => ($('[data-sin-conexion]').hidden = navigator.onLine);
+window.addEventListener('online', avisoRed);
+window.addEventListener('offline', avisoRed);
+avisoRed();
 const ctx = { api, config, sesion, ediciones: [], usuario: null };
 let desmontar = null;
 let primera = true;
@@ -102,6 +110,8 @@ try {
   principal.replaceChildren();
   const p = document.createElement('p');
   p.className = 'estado-texto error';
-  p.textContent = 'No se pudo conectar con el servidor de la gaceta.';
+  p.textContent = navigator.onLine
+    ? 'No se pudo conectar con el servidor de la gaceta.'
+    : 'Sin conexión. Abre la gaceta una vez con internet para poder leerla después sin conexión.';
   principal.append(p);
 }

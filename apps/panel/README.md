@@ -56,7 +56,6 @@ La pestaña **Personas** importa el directorio de la organización desde un CSV 
 - Las contraseñas se guardan con scrypt y sal aleatoria; nunca en texto. Mínimo 10 caracteres.
 - Tras 10 intentos fallidos desde una IP, la API bloquea el inicio de sesión 15 minutos.
 - Publica el panel solo en la red interna o detrás de una VPN. El contenedor manda `noindex` y prohíbe mostrarlo dentro de otros sitios.
-- Entrar con la cuenta de la organización (OIDC, por ejemplo Microsoft 365 o Google) queda pendiente.
 
 ## Desarrollo
 

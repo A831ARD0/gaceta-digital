@@ -1,5 +1,6 @@
 import { h, fechaLarga, plural } from '../dom.js';
 import { cargando, fallo, tarjetaNota } from './comun.js';
+import { idsGuardados } from '../sin-conexion/cliente.js';
 
 export function montar(contenedor, { api, config, ediciones }) {
   document.title = `Archivo · ${config.pubName}`;
@@ -12,6 +13,7 @@ export function montar(contenedor, { api, config, ediciones }) {
           h('span', { class: 'edicion-texto' },
             h('strong', {}, e.titulo),
             h('span', { class: 'meta' }, [e.numero ? `Nº ${e.numero}` : null, fechaLarga(e.publicadaEn), plural(e.notas ?? 0, 'nota', 'notas')].filter(Boolean).join(' · ')),
+            h('span', { class: 'guardada', dataset: { guardada: e.id }, hidden: true }, '✓ Disponible sin conexión'),
           ),
         ),
       ),
@@ -57,6 +59,11 @@ export function montar(contenedor, { api, config, ediciones }) {
     resultados,
     ediciones.length ? listaEdiciones : h('p', { class: 'estado-texto' }, 'Todavía no hay ediciones publicadas.'),
   );
+
+  // Marca las ediciones guardadas en el dispositivo.
+  idsGuardados().then((ids) => {
+    for (const marca of listaEdiciones.querySelectorAll('[data-guardada]')) marca.hidden = !ids.has(marca.dataset.guardada);
+  });
 
   return () => clearTimeout(espera);
 }

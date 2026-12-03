@@ -80,7 +80,9 @@ export function montar(contenedor, { api, config, usuario }, { id }) {
         zonaComentarios.replaceChildren(ul, formulario(ul));
       } catch (err) {
         zonaComentarios.replaceChildren(
-          err.status === 401 ? cajaSesion(config, 'Tu sesión venció. Vuelve a entrar para ver los comentarios.') : fallo(),
+          err.status === 401
+            ? cajaSesion(config, 'Tu sesión venció. Vuelve a entrar para ver los comentarios.')
+            : fallo(navigator.onLine ? undefined : 'Los comentarios necesitan conexión. La nota sí se puede leer.'),
         );
       }
     }

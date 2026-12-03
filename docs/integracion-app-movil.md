@@ -24,3 +24,11 @@ La gaceta es pública. Cuando se abre desde la app móvil de la organización, d
 5. Los eventos identificados se envían por webhook o se consultan por API desde los sistemas de la organización.
 
 > La clave se genera en el servidor, nunca dentro de la app. No se debe firmar el token en el celular.
+
+## Lectura sin conexión dentro de la app
+
+El visor guarda la app y las ediciones abiertas con un service worker (ver [apps/visor](../apps/visor/README.md#lectura-sin-conexión)). Dentro de una vista web:
+
+- **Android (WebView):** funciona sin configuración extra.
+- **iOS (WKWebView):** los service workers solo funcionan si el dominio de la gaceta está declarado como *App-Bound Domain* (`WKAppBoundDomains` en el `Info.plist` y `limitsNavigationsToAppBoundDomains = true` en la configuración de la vista web, iOS 14 o posterior). Sin eso la gaceta funciona igual, pero solo con conexión.
+- El token sigue viajando en `#token=`; sin conexión, el visor muestra lo guardado como lectura anónima y las acciones con sesión (comentar, reaccionar, sumar puntos) esperan a que vuelva la red.
