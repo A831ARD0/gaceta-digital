@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "panel:admin": "node src/db/admin-panel.js",
     "test": "node --test --test-concurrency=1 --test-timeout=30000 \"test/**/*.test.js\""
   },
   "dependencies": {

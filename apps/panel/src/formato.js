@@ -111,3 +111,10 @@ export function leerCsvPersonas(texto) {
   });
   return { personas, errores };
 }
+
+// Contraseña al azar para entregar a alguien: 12 letras y números sin los que se confunden (0/O, 1/l/I).
+const ALFABETO = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function contrasenaAleatoria(azar = (n) => crypto.getRandomValues(new Uint32Array(n))) {
+  const letras = [...azar(12)].map((x) => ALFABETO[x % ALFABETO.length]).join('');
+  return letras.match(/.{4}/g).join('-');
+}

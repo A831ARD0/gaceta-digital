@@ -17,16 +17,30 @@ API REST de Gaceta Digital (Node.js + Fastify). Contrato completo en [`docs/api/
 | POST | `/v1/juegos/trivia/:id/respuesta` | no (con sesión suma puntos a la región) |
 | GET | `/v1/juegos/ranking` | no |
 | POST | `/v1/eventos` | no para `vista`/`pagina`; sí para `reaccion` |
-| GET | `/v1/metricas/visitas` | panel |
+| GET | `/v1/metricas/visitas` | panel (permiso `metricas`) |
 | GET | `/v1/archivos/ediciones/:nombre` | no (PDF subidos desde el panel) |
 
 ### Panel editorial
 
-Todas requieren la sesión del panel (`Authorization: Bearer <token>`), que se obtiene con `POST /v1/panel/sesion` y la clave `PANEL_CLAVE`. La sesión dura 8 horas; tras 10 intentos fallidos desde la misma IP se bloquea 15 minutos. Sin una `PANEL_CLAVE` válida (12 caracteres o más, distinta de la de ejemplo) todas responden 503.
+Todas requieren la sesión del panel (`Authorization: Bearer <token>`), que se obtiene con `POST /v1/panel/sesion`. La sesión dura 8 horas; tras 10 intentos fallidos desde la misma IP se bloquea 15 minutos. Sin una `PANEL_CLAVE` válida (12 caracteres o más, distinta de la de ejemplo) todas responden 503.
+
+Cada cuenta tiene un rol, y cada sección pide un permiso (403 si la cuenta no lo tiene):
+
+| Rol | Permisos |
+| --- | --- |
+| `admin` | `ediciones`, `comentarios`, `personas`, `usuarios`, `metricas` |
+| `editor` | `ediciones`, `metricas` |
+| `moderador` | `comentarios` |
+
+`ediciones` cubre ediciones, PDF, notas, orden, trivia y sopa. La cuenta y su rol se leen en cada petición: desactivar o cambiar el rol aplica de inmediato, y cambiar la contraseña cierra las demás sesiones. `PANEL_CLAVE` firma las sesiones y, solo mientras no exista ninguna cuenta `admin` activa, sirve para entrar (sin `usuario`) y crear la primera. Para recuperar el acceso desde el servidor: `npm run panel:admin -- <usuario> "Nombre"` (requiere `DATABASE_URL`; pide la contraseña).
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
-| POST | `/v1/panel/sesion` | Entra con `{ "clave": "…" }` |
+| POST | `/v1/panel/sesion` | Entra con `{ "usuario", "clave" }` (o solo `clave` con `PANEL_CLAVE` mientras no haya administración); devuelve `{ token, expira, cuenta }` |
+| GET | `/v1/panel/yo` | Cuenta de la sesión con su rol y permisos |
+| PUT | `/v1/panel/yo/contrasena` | Cambia la propia contraseña (`{ actual, nueva }`); devuelve una sesión nueva |
+| GET / POST | `/v1/panel/usuarios` | Lista las cuentas y roles / crea una (`{ usuario, nombre, rol, contrasena }`) |
+| PATCH | `/v1/panel/usuarios/:id` | Cambia `nombre`, `rol`, `activo` o `contrasena` (409 si dejaría sin administración) |
 | GET / POST | `/v1/panel/ediciones` | Lista todas (también borradores) / crea un borrador |
 | GET / PATCH / DELETE | `/v1/panel/ediciones/:id` | Detalle con notas y juegos / cambia datos o `estado` / borra (solo borradores) |
 | PUT | `/v1/panel/ediciones/:id/pdf` | Sube el PDF (`content-type: application/pdf`, máximo `MAX_PDF_MB`) |

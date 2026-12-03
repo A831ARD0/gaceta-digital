@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readUser } from '../lib/auth.js';
 import { REACCIONES } from '../lib/store.js';
-import { esEditor } from '../lib/panel-auth.js';
+import { cuentaPanel } from '../lib/panel-auth.js';
 
 const TIPOS = new Set(['vista', 'pagina', 'reaccion']);
 const MAX_COMENTARIO = 500;
@@ -165,7 +165,9 @@ export default async function rutasPublicas(app, { store, config }) {
 
   // Las métricas son solo para el equipo editorial.
   app.get('/v1/metricas/visitas', async (request, reply) => {
-    if (!esEditor(request, config.panelClave)) return reply.code(401).send({ error: 'Inicia sesión en el panel' });
+    const cuenta = await cuentaPanel(request, { store, config });
+    if (!cuenta) return reply.code(401).send({ error: 'Inicia sesión en el panel' });
+    if (!cuenta.permisos.includes('metricas')) return reply.code(403).send({ error: 'Tu cuenta no tiene permiso para ver las métricas' });
     return store.resumenVisitas();
   });
 }

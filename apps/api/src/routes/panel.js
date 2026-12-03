@@ -1,5 +1,17 @@
-import { randomBytes } from 'node:crypto';
-import { clavePanelValida, claveCorrecta, emitirSesion, esEditor } from '../lib/panel-auth.js';
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  MAESTRA,
+  NOMBRES_ROL,
+  ROLES,
+  clavePanelValida,
+  claveCorrecta,
+  contrasenaCorrecta,
+  cuentaPanel,
+  emitirSesion,
+  hashContrasena,
+  vistaCuenta,
+} from '../lib/panel-auth.js';
+import { contrasenaValida as contrasena, usuarioValido } from '../lib/cuentas.js';
 import { guardarPdf, borrarPdf, ErrorArchivo } from '../lib/archivos.js';
 import { FILTROS_MODERACION } from '../lib/store.js';
 import {
@@ -44,6 +56,20 @@ const REGLAS_PERSONA = {
 };
 const REGLAS_SOPA = { titulo: texto('El título', 80), palabras: palabrasSopa };
 
+const REGLAS_CUENTA = {
+  nombre: texto('El nombre', 120, { requerido: true }),
+  rol: unoDe('El rol', Object.keys(ROLES)),
+};
+
+// Qué permiso pide cada sección del panel. Una ruta nueva sin permiso aquí queda cerrada (403).
+const PERMISOS = [
+  [/^\/v1\/panel\/(ediciones|notas|trivias)(\/|$)/, 'ediciones'],
+  [/^\/v1\/panel\/comentarios(\/|$)/, 'comentarios'],
+  [/^\/v1\/panel\/personas(\/|$)/, 'personas'],
+  [/^\/v1\/panel\/usuarios(\/|$)/, 'usuarios'],
+  [/^\/v1\/panel\/yo(\/|$)/, null],
+];
+
 const slug = (t) =>
   String(t ?? '')
     .normalize('NFD')
@@ -76,10 +102,21 @@ export default async function rutasPanel(app, { store, config }) {
     if (!clavePanelValida(config.panelClave)) {
       return reply.code(503).send({ error: 'El panel está desactivado: define PANEL_CLAVE en el servidor' });
     }
-    if (request.routeOptions.url === '/v1/panel/sesion') return;
-    if (!esEditor(request, config.panelClave)) return reply.code(401).send({ error: 'La sesión del panel caducó' });
+    const ruta = request.routeOptions.url;
+    if (ruta === '/v1/panel/sesion') return;
+    const cuenta = await cuentaPanel(request, { store, config });
+    if (!cuenta) return reply.code(401).send({ error: 'La sesión del panel caducó' });
+    request.cuenta = cuenta;
+    if (!ruta) return; // ruta inexistente: que responda el 404 normal
+    const regla = PERMISOS.find(([patron]) => patron.test(ruta));
+    if (!regla || (regla[1] && !cuenta.permisos.includes(regla[1]))) {
+      return reply.code(403).send({ error: 'Tu cuenta no tiene permiso para esta sección' });
+    }
   });
 
+  const sesionDe = (cuenta, v) => ({ ...emitirSesion(config.panelClave, { sub: cuenta.id, v }), cuenta: vistaCuenta(cuenta) });
+
+  // Con usuario: su contraseña. Sin usuario: la clave del servidor, solo mientras no haya administradores.
   app.post('/v1/panel/sesion', async (request, reply) => {
     const ahora = Date.now();
     const registro = fallos.get(request.ip);
@@ -87,15 +124,81 @@ export default async function rutasPanel(app, { store, config }) {
     if ((fallos.get(request.ip)?.n ?? 0) >= MAX_FALLOS) {
       return reply.code(429).send({ error: 'Demasiados intentos. Espera unos minutos.' });
     }
-    if (!claveCorrecta(request.body?.clave, config.panelClave)) {
+    const fallo = (error) => {
       if (fallos.size > 10000) fallos.clear();
       const r = fallos.get(request.ip) ?? { n: 0, desde: ahora };
       r.n++;
       fallos.set(request.ip, r);
-      return reply.code(401).send({ error: 'Clave incorrecta' });
+      return reply.code(401).send({ error });
+    };
+    const { usuario, clave } = request.body ?? {};
+    if (typeof usuario === 'string' && usuario.trim()) {
+      const cuenta = await store.buscarUsuarioPanel(usuario.trim().toLowerCase());
+      const correcta = await contrasenaCorrecta(clave, cuenta?.hash);
+      if (!correcta || !cuenta.activo) return fallo('Usuario o contraseña incorrectos');
+      fallos.delete(request.ip);
+      await store.registrarAccesoPanel(cuenta.id);
+      return sesionDe(cuenta, cuenta.version);
     }
+    if ((await store.contarAdminsActivos()) > 0) {
+      return fallo('Escribe tu usuario. La clave del servidor solo sirve mientras no haya administradores.');
+    }
+    if (!claveCorrecta(clave, config.panelClave)) return fallo('Clave incorrecta');
     fallos.delete(request.ip);
-    return emitirSesion(config.panelClave);
+    return sesionDe({ id: MAESTRA, usuario: null, nombre: 'Clave del servidor', rol: 'admin' }, 0);
+  });
+
+  // ---- Mi cuenta ----
+  app.get('/v1/panel/yo', async (request) => request.cuenta);
+
+  app.put('/v1/panel/yo/contrasena', async (request, reply) => {
+    if (request.cuenta.maestra) return reply.code(400).send({ error: 'Con la clave del servidor no hay contraseña que cambiar' });
+    const { actual, nueva } = request.body ?? {};
+    const guardada = await store.getUsuarioPanel(request.cuenta.id);
+    if (!(await contrasenaCorrecta(actual, guardada.hash))) return reply.code(400).send({ error: 'La contraseña actual no es correcta' });
+    contrasena(nueva, 'La contraseña nueva');
+    await store.actualizarUsuarioPanel(guardada.id, { hash: await hashContrasena(nueva) });
+    // Las otras sesiones de esta cuenta se cierran; esta recibe un token nuevo.
+    return sesionDe(guardada, guardada.version + 1);
+  });
+
+  // ---- Usuarios del panel (solo administración) ----
+  const quedaAdmin = async (actual, cambios) => {
+    const sigueAdmin = (cambios.rol ?? actual.rol) === 'admin' && (cambios.activo ?? actual.activo);
+    if (actual.rol !== 'admin' || !actual.activo || sigueAdmin) return true;
+    return (await store.contarAdminsActivos()) > 1;
+  };
+
+  app.get('/v1/panel/usuarios', async () => ({
+    data: await store.listUsuariosPanel(),
+    roles: Object.entries(ROLES).map(([id, permisos]) => ({ id, nombre: NOMBRES_ROL[id], permisos })),
+  }));
+
+  app.post('/v1/panel/usuarios', async (request, reply) => {
+    const cuerpo = request.body ?? {};
+    const datos = validar(cuerpo, REGLAS_CUENTA);
+    const usuario = usuarioValido(cuerpo.usuario);
+    const hash = await hashContrasena(contrasena(cuerpo.contrasena));
+    const creada = await store.crearUsuarioPanel({ id: randomUUID(), usuario, ...datos, hash });
+    if (!creada) return reply.code(409).send({ error: `Ya existe una cuenta con el usuario "${usuario}"` });
+    return reply.code(201).send(creada);
+  });
+
+  app.patch('/v1/panel/usuarios/:id', async (request, reply) => {
+    const id = request.params.id;
+    const actual = UUID.test(id) ? await store.getUsuarioPanel(id) : null;
+    if (!actual) return reply.code(404).send({ error: 'Cuenta no encontrada' });
+    const cuerpo = request.body ?? {};
+    const cambios = validar(cuerpo, REGLAS_CUENTA, { parcial: true });
+    if (cuerpo.activo !== undefined) {
+      if (typeof cuerpo.activo !== 'boolean') throw new ErrorValidacion('"activo" debe ser verdadero o falso');
+      cambios.activo = cuerpo.activo;
+    }
+    if (cuerpo.contrasena !== undefined) cambios.hash = await hashContrasena(contrasena(cuerpo.contrasena));
+    if (!(await quedaAdmin(actual, cambios))) {
+      return reply.code(409).send({ error: 'Debe quedar al menos una cuenta de administración activa' });
+    }
+    return store.actualizarUsuarioPanel(id, cambios);
   });
 
   // ---- Ediciones ----

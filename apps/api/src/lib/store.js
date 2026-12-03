@@ -24,6 +24,8 @@ export function createMemoryStore(datos = ejemplo()) {
   }));
   const reportes = new Map(); // comentarioId -> Set(usuarioId)
   const personas = new Map(); // id -> { id, nombre, region }
+  const usuariosPanel = new Map(); // id -> cuenta del panel (con hash y versión)
+  const sinHash = ({ hash, version, ...u }) => u;
   let trivias = datos.trivias.map((t, i) => ({ orden: i, ...t }));
   let sopas = [...datos.sopas];
   const eventos = [];
@@ -195,6 +197,34 @@ export function createMemoryStore(datos = ejemplo()) {
     },
 
     getPersona: (id) => personas.get(id) ?? null,
+
+    // ---- Cuentas del panel ----
+    listUsuariosPanel: () =>
+      [...usuariosPanel.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(sinHash),
+    getUsuarioPanel: (id) => (usuariosPanel.has(id) ? { ...usuariosPanel.get(id) } : null),
+    buscarUsuarioPanel: (usuario) => {
+      const u = [...usuariosPanel.values()].find((x) => x.usuario === usuario);
+      return u ? { ...u } : null;
+    },
+    crearUsuarioPanel: ({ id, usuario, nombre, rol, hash }) => {
+      if ([...usuariosPanel.values()].some((x) => x.usuario === usuario)) return null;
+      const u = { id, usuario, nombre, rol, hash, activo: true, version: 1, creado: new Date().toISOString(), ultimoAcceso: null };
+      usuariosPanel.set(id, u);
+      return sinHash(u);
+    },
+    // Cambiar la contraseña sube la versión y cierra las sesiones abiertas de esa cuenta.
+    actualizarUsuarioPanel: (id, cambios) => {
+      const u = usuariosPanel.get(id);
+      if (!u) return null;
+      for (const k of ['nombre', 'rol', 'activo', 'hash']) if (cambios[k] !== undefined) u[k] = cambios[k];
+      if (cambios.hash !== undefined) u.version++;
+      return sinHash(u);
+    },
+    contarAdminsActivos: () => [...usuariosPanel.values()].filter((u) => u.activo && u.rol === 'admin').length,
+    registrarAccesoPanel: (id) => {
+      const u = usuariosPanel.get(id);
+      if (u) u.ultimoAcceso = new Date().toISOString();
+    },
 
     // ---- Panel editorial ----
     // Carga el directorio. Con reemplazar, quien no venga en la lista se borra.

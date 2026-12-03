@@ -38,7 +38,7 @@ npm run dev:visor    # visor en http://localhost:5173 (en otra terminal)
 npm run dev:panel    # panel en http://localhost:5174 (en otra terminal)
 ```
 
-El panel necesita `PANEL_CLAVE` en la API (mínimo 12 caracteres), por ejemplo `PANEL_CLAVE=una-clave-larga npm run dev`.
+El panel necesita `PANEL_CLAVE` en la API (mínimo 12 caracteres), por ejemplo `PANEL_CLAVE=una-clave-larga npm run dev`. La primera vez se entra con esa clave y el usuario vacío para crear la cuenta de administración; después cada persona entra con su usuario (ver [apps/panel](apps/panel/README.md#usuarios-y-roles)).
 
 Sin `DATABASE_URL`, `npm run dev` guarda todo en memoria con contenido de ejemplo. Para usar PostgreSQL, define `DATABASE_URL` (ver [apps/api](apps/api/README.md#almacenamiento)).
 

@@ -2,6 +2,7 @@ import { h } from '../dom.js';
 
 export function montar(raiz, { api }, alEntrar) {
   const error = h('p', { class: 'error', role: 'alert', hidden: true });
+  const usuario = h('input', { name: 'usuario', id: 'usuario', autocomplete: 'username', autocapitalize: 'none', spellcheck: false });
   const clave = h('input', { type: 'password', name: 'clave', id: 'clave', required: true, autocomplete: 'current-password' });
   const boton = h('button', { type: 'submit', class: 'boton' }, 'Entrar');
 
@@ -14,10 +15,10 @@ export function montar(raiz, { api }, alEntrar) {
         boton.disabled = true;
         error.hidden = true;
         try {
-          await api.entrar(clave.value);
+          await api.entrar(usuario.value.trim(), clave.value);
           alEntrar();
         } catch (err) {
-          error.textContent = err.status === 503 ? err.message : err.message || 'No se pudo entrar';
+          error.textContent = err.message || 'No se pudo entrar';
           error.hidden = false;
           clave.select();
         } finally {
@@ -26,12 +27,18 @@ export function montar(raiz, { api }, alEntrar) {
       },
     },
     h('h1', { tabindex: -1 }, 'Panel editorial'),
-    h('p', { class: 'tenue' }, 'Escribe la clave del panel para publicar ediciones, notas y juegos.'),
-    h('label', { for: 'clave' }, 'Clave'),
+    h('p', { class: 'tenue' }, 'Entra con tu usuario y contraseña.'),
+    h('label', { for: 'usuario' }, 'Usuario'),
+    usuario,
+    h('label', { for: 'clave' }, 'Contraseña'),
     clave,
     error,
     boton,
+    h('details', { class: 'tenue ayuda' },
+      h('summary', {}, '¿Primera vez?'),
+      h('p', {}, 'Mientras no exista ninguna cuenta de administración, deja el usuario vacío y escribe la clave del servidor (PANEL_CLAVE) para crear la primera.'),
+    ),
   );
   raiz.append(form);
-  clave.focus();
+  usuario.focus();
 }

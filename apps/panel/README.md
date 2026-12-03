@@ -9,6 +9,22 @@ Panel editorial de Gaceta Digital: crea ediciones, sube el PDF, captura notas, t
 3. **Notas, trivia y sopa:** se pueden agregar, editar y borrar en cualquier momento, también con la edición publicada. Las flechas ↑ ↓ cambian el orden en que aparecen las notas y las preguntas en la gaceta; las nuevas se agregan al final.
 4. **Publicar:** la edición aparece en el visor. Para quitarla, pásala a borrador; solo los borradores se pueden borrar.
 
+## Usuarios y roles
+
+Cada persona entra con su usuario y contraseña. Su rol decide qué secciones ve:
+
+| Rol | Puede |
+| --- | --- |
+| Administración | Todo: ediciones, comentarios, personas, usuarios y métricas |
+| Edición | Ediciones, notas, juegos y métricas |
+| Moderación | Solo comentarios |
+
+- **Primera vez:** mientras no exista ninguna cuenta de administración, se entra dejando el usuario vacío y escribiendo la clave del servidor (`PANEL_CLAVE`). En **Usuarios** se crea la primera cuenta de administración; en ese momento la clave deja de servir para entrar.
+- **Altas:** el panel propone una contraseña al azar y la muestra una sola vez para compartirla. Cada quien la cambia en **Mi cuenta** (su nombre, arriba a la derecha).
+- **Cambios:** cambiar el rol o desactivar una cuenta aplica en la siguiente acción de esa persona. «Nueva contraseña» genera otra y cierra sus sesiones abiertas.
+- Siempre debe quedar al menos una cuenta de administración activa.
+- **Si nadie de administración puede entrar**, desde el servidor (con `DATABASE_URL`) se crea o restablece una cuenta: `npm run panel:admin -w @gaceta/api -- <usuario> "Nombre"`. En Docker: `docker compose exec api npm run panel:admin -- <usuario> "Nombre"`. Pide la contraseña sin mostrarla.
+
 ## Comentarios
 
 La pestaña **Comentarios** reúne lo que espera revisión: comentarios pendientes (con `MODERACION=previa` en la API) y los reportados por lectores. Desde ahí se aprueban, se mantienen publicados, se ocultan o se restauran.
@@ -19,7 +35,7 @@ La pestaña **Personas** importa el directorio de la organización desde un CSV 
 
 ## Configuración
 
-- En la API: `PANEL_CLAVE` (12 caracteres o más). Sin ella el panel responde que está desactivado.
+- En la API: `PANEL_CLAVE` (12 caracteres o más). Firma las sesiones y sirve para crear la primera cuenta de administración. Sin ella el panel responde que está desactivado.
 - En `public/config.json` (o montado en Docker sin recompilar):
 
 | Clave | Para qué |
@@ -31,9 +47,10 @@ La pestaña **Personas** importa el directorio de la organización desde un CSV 
 ## Seguridad
 
 - La sesión dura 8 horas y vive en `sessionStorage`: se cierra al cerrar la pestaña. Cambiar `PANEL_CLAVE` cierra todas las sesiones.
+- Las contraseñas se guardan con scrypt y sal aleatoria; nunca en texto. Mínimo 10 caracteres.
 - Tras 10 intentos fallidos desde una IP, la API bloquea el inicio de sesión 15 minutos.
 - Publica el panel solo en la red interna o detrás de una VPN. El contenedor manda `noindex` y prohíbe mostrarlo dentro de otros sitios.
-- Una sola clave compartida es el primer paso; usuarios y permisos por persona (OIDC) quedan pendientes.
+- Entrar con la cuenta de la organización (OIDC, por ejemplo Microsoft 365 o Google) queda pendiente.
 
 ## Desarrollo
 

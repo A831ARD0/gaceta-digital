@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApi, createSesion, ErrorApi } from '../src/api.js';
-import { leerCsvPersonas, mergeConfig, palabrasDeTexto, textoDeParrafos } from '../src/formato.js';
+import { contrasenaAleatoria, leerCsvPersonas, mergeConfig, palabrasDeTexto, textoDeParrafos } from '../src/formato.js';
 
 const almacen = () => {
   const m = new Map();
@@ -23,7 +23,7 @@ test('entra, manda el token y lo olvida si la API responde 401', async () => {
   const pedidas = [];
   let caducada = false;
   const respuestas = [
-    respuesta(200, { token: 'abc', expira: Math.floor(Date.now() / 1000) + 60 }),
+    respuesta(200, { token: 'abc', expira: Math.floor(Date.now() / 1000) + 60, cuenta: { nombre: 'Ana', permisos: ['ediciones'] } }),
     respuesta(200, { data: [] }),
     respuesta(401, { error: 'La sesión del panel caducó' }),
   ];
@@ -35,7 +35,11 @@ test('entra, manda el token y lo olvida si la API responde 401', async () => {
       return respuestas.shift();
     },
   });
-  await api.entrar('clave');
+  await api.entrar('Ana', 'clave');
+  assert.deepEqual(JSON.parse(pedidas[0].op.body), { usuario: 'Ana', clave: 'clave' });
+  assert.equal(sesion.cuenta.nombre, 'Ana');
+  assert.equal(sesion.puede('ediciones'), true);
+  assert.equal(sesion.puede('usuarios'), false);
   assert.deepEqual(await api.ediciones(), []);
   assert.equal(pedidas[1].op.headers.authorization, 'Bearer abc');
   await assert.rejects(api.edicion('x/y'), (err) => err instanceof ErrorApi && err.status === 401);
@@ -92,4 +96,11 @@ test('lee el directorio desde CSV con comas, punto y coma y comillas', () => {
   const puntoYComa = leerCsvPersonas('numero;nombre\n7;"Carla ""Cari"" Díaz"');
   assert.deepEqual(puntoYComa.personas, [{ id: '7', nombre: 'Carla "Cari" Díaz', region: null }]);
   assert.match(leerCsvPersonas('a,b\n1,2').errores[0], /columnas/);
+});
+
+test('la contraseña al azar tiene 12 caracteres legibles en grupos de 4', () => {
+  const c = contrasenaAleatoria();
+  assert.match(c, /^[a-km-zA-HJ-NP-Z2-9]{4}-[a-km-zA-HJ-NP-Z2-9]{4}-[a-km-zA-HJ-NP-Z2-9]{4}$/);
+  assert.notEqual(contrasenaAleatoria(), c);
+  assert.equal(contrasenaAleatoria((n) => new Uint32Array(n)), 'aaaa-aaaa-aaaa');
 });

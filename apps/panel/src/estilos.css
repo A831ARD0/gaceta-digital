@@ -113,7 +113,7 @@ h2 { font-size: 18px; margin: 0 0 12px; }
 .formulario { display: grid; gap: 12px; }
 .formulario.tarjeta { margin: 10px 0; background: var(--claro); }
 .fila { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-.campo { display: grid; gap: 4px; }
+.campo { display: grid; gap: 4px; align-content: start; }
 .campo small { font-size: 12px; }
 label, legend { font-size: 13px; font-weight: 600; }
 input, textarea {
@@ -209,3 +209,24 @@ input[type=search] { margin-bottom: 12px; }
 @media (max-width: 560px) {
   .item { flex-direction: column; align-items: stretch; }
 }
+
+/* ---- Cuentas ---- */
+.menu a.cuenta { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+select {
+  font: 14px var(--letra);
+  color: inherit;
+  padding: 7px 8px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  background: #fff;
+}
+.campo select { padding: 9px 10px; font-size: 15px; }
+.item.inactiva { background: var(--claro); }
+.item.inactiva strong { color: var(--tenue); }
+.entregada { margin-bottom: 16px; border-color: var(--acento); display: grid; gap: 10px; }
+.entregada p { margin: 0; }
+.entregada code { font-size: 20px; letter-spacing: 1px; user-select: all; }
+.aviso-maestra { border-color: var(--acento); background: #fff8eb; }
+.ayuda { font-size: 13px; }
+.ayuda summary { cursor: pointer; }
+.ayuda p { margin: 6px 0 0; }

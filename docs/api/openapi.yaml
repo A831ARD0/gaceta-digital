@@ -17,6 +17,25 @@ components:
       bearerFormat: JWT
       description: Sesión del panel editorial (POST /v1/panel/sesion); dura 8 horas.
   schemas:
+    CuentaSesion:
+      type: object
+      properties:
+        id: { type: string, description: UUID, o "maestra" al entrar con PANEL_CLAVE }
+        usuario: { type: [string, 'null'] }
+        nombre: { type: string }
+        rol: { type: string, enum: [admin, editor, moderador] }
+        permisos: { type: array, items: { type: string, enum: [ediciones, comentarios, personas, usuarios, metricas] } }
+        maestra: { type: boolean }
+    CuentaPanel:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        usuario: { type: string }
+        nombre: { type: string }
+        rol: { type: string, enum: [admin, editor, moderador] }
+        activo: { type: boolean }
+        creado: { type: string, format: date-time }
+        ultimoAcceso: { type: [string, 'null'], format: date-time }
     EdicionPanel:
       type: object
       properties:
@@ -197,6 +216,7 @@ paths:
       responses:
         '200': { description: Resumen }
         '401': { description: Requiere la sesión del panel }
+        '403': { description: La cuenta no tiene el permiso metricas }
   /v1/archivos/ediciones/{nombre}:
     get:
       summary: PDF de una edición subido desde el panel
@@ -287,7 +307,8 @@ paths:
               type: object
               required: [clave]
               properties:
-                clave: { type: string }
+                usuario: { type: string, description: Sin usuario se usa PANEL_CLAVE; solo sirve mientras no haya cuentas admin activas }
+                clave: { type: string, description: Contraseña de la cuenta (o PANEL_CLAVE) }
       responses:
         '200':
           description: Sesión
@@ -298,9 +319,88 @@ paths:
                 properties:
                   token: { type: string }
                   expira: { type: integer, description: Segundos desde 1970 }
-        '401': { description: Clave incorrecta }
+                  cuenta: { $ref: '#/components/schemas/CuentaSesion' }
+        '401': { description: Usuario o contraseña incorrectos }
         '429': { description: Demasiados intentos fallidos }
         '503': { description: Panel desactivado (sin PANEL_CLAVE válida) }
+  /v1/panel/yo:
+    get:
+      summary: Cuenta de la sesión
+      security: [ { sesionPanel: [] } ]
+      responses:
+        '200': { description: Cuenta, content: { application/json: { schema: { $ref: '#/components/schemas/CuentaSesion' } } } }
+  /v1/panel/yo/contrasena:
+    put:
+      summary: Cambiar la propia contraseña (cierra las demás sesiones)
+      security: [ { sesionPanel: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actual, nueva]
+              properties:
+                actual: { type: string }
+                nueva: { type: string, minLength: 10, maxLength: 200 }
+      responses:
+        '200': { description: Sesión nueva (token, expira, cuenta) }
+        '400': { description: Contraseña actual incorrecta o nueva demasiado corta }
+  /v1/panel/usuarios:
+    get:
+      summary: Cuentas del panel y roles disponibles (permiso usuarios)
+      security: [ { sesionPanel: [] } ]
+      responses:
+        '200':
+          description: Cuentas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CuentaPanel' } }
+                  roles: { type: array, items: { type: object, properties: { id: { type: string }, nombre: { type: string }, permisos: { type: array, items: { type: string } } } } }
+        '403': { description: Sin permiso }
+    post:
+      summary: Crear una cuenta
+      security: [ { sesionPanel: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [usuario, nombre, rol, contrasena]
+              properties:
+                usuario: { type: string, pattern: '^[a-zA-Z0-9._@-]{3,60}$', description: Se guarda en minúsculas }
+                nombre: { type: string, maxLength: 120 }
+                rol: { type: string, enum: [admin, editor, moderador] }
+                contrasena: { type: string, minLength: 10, maxLength: 200 }
+      responses:
+        '201': { description: Cuenta creada, content: { application/json: { schema: { $ref: '#/components/schemas/CuentaPanel' } } } }
+        '400': { description: Datos inválidos }
+        '409': { description: El usuario ya existe }
+  /v1/panel/usuarios/{id}:
+    patch:
+      summary: Cambiar nombre, rol, estado o contraseña de una cuenta
+      description: Cambiar la contraseña cierra las sesiones abiertas de esa cuenta.
+      security: [ { sesionPanel: [] } ]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre: { type: string, maxLength: 120 }
+                rol: { type: string, enum: [admin, editor, moderador] }
+                activo: { type: boolean }
+                contrasena: { type: string, minLength: 10, maxLength: 200 }
+      responses:
+        '200': { description: Cuenta, content: { application/json: { schema: { $ref: '#/components/schemas/CuentaPanel' } } } }
+        '404': { description: No existe }
+        '409': { description: Dejaría sin ninguna cuenta de administración activa }
   /v1/panel/ediciones:
     get:
       summary: Todas las ediciones, también los borradores

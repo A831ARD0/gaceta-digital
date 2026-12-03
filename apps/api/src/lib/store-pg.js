@@ -20,6 +20,7 @@ const CONTEO = `(SELECT count(*)::int FROM notas n WHERE n.edicion_id = e.id) AS
 const TRIVIA = `t.id, t.edicion_id AS "edicionId", t.pregunta, t.opciones, t.correcta`;
 const SOPA = `id, edicion_id AS "edicionId", titulo, palabras`;
 const PUBLICADA = `e.estado = 'publicada'`;
+const CUENTA = `id, usuario, nombre, rol, activo, creado, ultimo_acceso AS "ultimoAcceso"`;
 
 // Escapa los comodines de LIKE para buscar el texto tal cual.
 const literalLike = (texto) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -212,6 +213,31 @@ export function createPgStore(pool) {
     },
 
     getPersona: (id) => uno('SELECT id, nombre, region FROM personas WHERE id = $1', [id]),
+
+    // ---- Cuentas del panel ----
+    listUsuariosPanel: () => todos(`SELECT ${CUENTA} FROM usuarios_panel ORDER BY nombre, usuario`),
+    getUsuarioPanel: (id) => uno(`SELECT ${CUENTA}, hash, version FROM usuarios_panel WHERE id = $1`, [id]),
+    buscarUsuarioPanel: (usuario) => uno(`SELECT ${CUENTA}, hash, version FROM usuarios_panel WHERE usuario = $1`, [usuario]),
+    crearUsuarioPanel: ({ id, usuario, nombre, rol, hash }) =>
+      uno(
+        `INSERT INTO usuarios_panel (id, usuario, nombre, rol, hash) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (usuario) DO NOTHING RETURNING ${CUENTA}`,
+        [id, usuario, nombre, rol, hash],
+      ),
+    // Cambiar la contraseña sube la versión y cierra las sesiones abiertas de esa cuenta.
+    actualizarUsuarioPanel: (id, { nombre, rol, activo, hash }) =>
+      uno(
+        `UPDATE usuarios_panel SET
+           nombre = coalesce($2, nombre), rol = coalesce($3, rol), activo = coalesce($4, activo),
+           hash = coalesce($5, hash), version = version + CASE WHEN $5::text IS NULL THEN 0 ELSE 1 END
+         WHERE id = $1 RETURNING ${CUENTA}`,
+        [id, nombre ?? null, rol ?? null, activo ?? null, hash ?? null],
+      ),
+    contarAdminsActivos: async () =>
+      (await uno(`SELECT count(*)::int AS n FROM usuarios_panel WHERE activo AND rol = 'admin'`)).n,
+    registrarAccesoPanel: async (id) => {
+      await pool.query('UPDATE usuarios_panel SET ultimo_acceso = now() WHERE id = $1', [id]);
+    },
 
     // ---- Panel editorial ----
     // Carga el directorio en una transacción. Con reemplazar, quien no venga en la lista se borra.

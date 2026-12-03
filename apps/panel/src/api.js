@@ -21,7 +21,16 @@ export function createSesion(almacen = globalThis.sessionStorage) {
     get token() {
       return leer()?.token ?? null;
     },
+    // Cuenta con su nombre, rol y permisos (ediciones, comentarios, personas, usuarios, metricas).
+    get cuenta() {
+      return leer()?.cuenta ?? null;
+    },
+    puede: (permiso) => Boolean(leer()?.cuenta?.permisos?.includes(permiso)),
     guardar: (s) => almacen?.setItem(LLAVE, JSON.stringify(s)),
+    actualizarCuenta(cuenta) {
+      const s = leer();
+      if (s) almacen?.setItem(LLAVE, JSON.stringify({ ...s, cuenta }));
+    },
     cerrar: () => almacen?.removeItem(LLAVE),
   };
 }
@@ -50,11 +59,25 @@ export function createApi({ base = '', sesion, alCaducar = () => {}, fetchFn = (
   const r = (id) => encodeURIComponent(id);
 
   return {
-    async entrar(clave) {
-      const s = await pedir('/v1/panel/sesion', { method: 'POST', body: { clave } });
+    // Sin usuario se entra con la clave del servidor (solo mientras no haya administradores).
+    async entrar(usuario, clave) {
+      const s = await pedir('/v1/panel/sesion', { method: 'POST', body: { usuario: usuario || undefined, clave } });
       sesion.guardar(s);
       return s;
     },
+    async yo() {
+      const cuenta = await pedir('/v1/panel/yo');
+      sesion.actualizarCuenta(cuenta);
+      return cuenta;
+    },
+    async cambiarContrasena(actual, nueva) {
+      const s = await pedir('/v1/panel/yo/contrasena', { method: 'PUT', body: { actual, nueva } });
+      sesion.guardar(s);
+      return s;
+    },
+    usuarios: () => pedir('/v1/panel/usuarios'),
+    crearUsuario: (datos) => pedir('/v1/panel/usuarios', { method: 'POST', body: datos }),
+    cambiarUsuario: (id, datos) => pedir(`/v1/panel/usuarios/${r(id)}`, { method: 'PATCH', body: datos }),
     ediciones: async () => (await pedir('/v1/panel/ediciones')).data,
     edicion: (id) => pedir(`/v1/panel/ediciones/${r(id)}`),
     crearEdicion: (datos) => pedir('/v1/panel/ediciones', { method: 'POST', body: datos }),

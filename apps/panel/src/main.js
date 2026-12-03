@@ -5,6 +5,8 @@ import * as ediciones from './vistas/ediciones.js';
 import * as edicion from './vistas/edicion.js';
 import * as comentarios from './vistas/comentarios.js';
 import * as personas from './vistas/personas.js';
+import * as usuarios from './vistas/usuarios.js';
+import * as cuenta from './vistas/cuenta.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -57,16 +59,25 @@ function pendientes(conteo) {
   globo.setAttribute('aria-label', `${n} por revisar`);
 }
 
-const ctx = { api, config, avisar, pendientes, ir: (ruta) => (location.hash = ruta) };
+function cerrarSesion() {
+  sesion.cerrar();
+  location.hash = '#/';
+  mostrar();
+}
+
+const ctx = { api, config, avisar, pendientes, sesion, salir: cerrarSesion, ir: (ruta) => (location.hash = ruta) };
 
 // Rutas con # para que el panel funcione en cualquier servidor estático.
+const SIMPLES = { '#/comentarios': 'comentarios', '#/personas': 'personas', '#/usuarios': 'usuarios', '#/cuenta': 'cuenta' };
 function leerRuta() {
-  if (location.hash === '#/comentarios') return { vista: 'comentarios' };
-  if (location.hash === '#/personas') return { vista: 'personas' };
+  if (SIMPLES[location.hash]) return { vista: SIMPLES[location.hash] };
   const [, vista, id] = location.hash.match(/^#\/(edicion)\/(.+)$/) ?? [];
   return vista ? { vista, id: decodeURIComponent(id) } : { vista: 'ediciones' };
 }
-const VISTAS = { ediciones, edicion, comentarios, personas };
+const VISTAS = { ediciones, edicion, comentarios, personas, usuarios, cuenta };
+// Permiso que pide cada vista; "cuenta" la ve cualquiera con sesión.
+const PERMISO = { ediciones: 'ediciones', edicion: 'ediciones', comentarios: 'comentarios', personas: 'personas', usuarios: 'usuarios' };
+const INICIO = [['ediciones', '#/'], ['comentarios', '#/comentarios'], ['usuarios', '#/usuarios']];
 
 let desmontar = null;
 
@@ -75,22 +86,38 @@ function mostrar() {
   desmontar = null;
   principal.replaceChildren();
   menu.hidden = !sesion.token;
-  if (!sesion.token) return entrar.montar(principal, ctx, mostrar);
-  const ruta = leerRuta();
+  if (!sesion.token) return entrar.montar(principal, ctx, alEntrar);
+  let ruta = leerRuta();
+  // Sin permiso para la vista pedida: a la primera sección que sí puede ver.
+  if (PERMISO[ruta.vista] && !sesion.puede(PERMISO[ruta.vista])) {
+    const inicio = INICIO.find(([permiso]) => sesion.puede(permiso));
+    if (inicio) {
+      location.hash = inicio[1]; // el cambio de # vuelve a llamar a mostrar()
+      return;
+    }
+    ruta = { vista: 'cuenta' };
+  }
+  const c = sesion.cuenta;
+  for (const a of menu.querySelectorAll('[data-permiso]')) a.hidden = !sesion.puede(a.dataset.permiso);
+  $('[data-cuenta]').textContent = c?.nombre ?? 'Mi cuenta';
   const seccion = ruta.vista === 'edicion' ? 'ediciones' : ruta.vista;
   for (const a of menu.querySelectorAll('[data-seccion]')) {
     if (a.dataset.seccion === seccion) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
   desmontar = VISTAS[ruta.vista].montar(principal, ctx, ruta) ?? null;
-  if (ruta.vista !== 'comentarios') api.comentarios().then((r) => pendientes(r.conteo), () => {});
+  if (ruta.vista !== 'comentarios' && sesion.puede('comentarios')) api.comentarios().then((r) => pendientes(r.conteo), () => {});
   principal.querySelector('h1')?.focus({ preventScroll: true });
 }
 
-salir.addEventListener('click', () => {
-  sesion.cerrar();
+function alEntrar() {
+  $('[data-aviso]').hidden = true;
   location.hash = '#/';
   mostrar();
-});
+}
+
+salir.addEventListener('click', cerrarSesion);
 window.addEventListener('hashchange', mostrar);
+// Al abrir, refresca la cuenta por si cambió su rol desde la última vez.
+if (sesion.token) await api.yo().catch(() => {});
 mostrar();
