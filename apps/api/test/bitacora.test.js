@@ -43,7 +43,7 @@ for (const motor of motores) {
       const { data } = await leer();
       const recientes = data.slice(0, 6).map((b) => [b.cuentaNombre, b.accion, b.titulo]);
       assert.deepEqual(recientes, [
-        ['Ana López', 'comentario.ocultar', 'Comentario de ejemplo'],
+        ['Ana López', 'comentario.ocultar', 'Mensaje editorial'],
         ['Eli Edita', 'edicion.borrar', 'Edición de marzo'],
         ['Eli Edita', 'nota.borrar', 'Nota uno'],
         ['Eli Edita', 'nota.editar', 'Nota uno'],
@@ -53,6 +53,10 @@ for (const motor of motores) {
       assert.deepEqual(data[3].detalle, { edicionId: ed.id, campos: ['resumen'] });
       assert.equal(data[2].detalle.edicionId, ed.id);
       assert.ok(data[0].fecha);
+      // Del comentario queda quién lo escribió y en qué nota, nunca su texto.
+      assert.equal(data[0].detalle.notaId, 'mensaje-editorial');
+      assert.ok(data[0].detalle.autor);
+      assert.doesNotMatch(JSON.stringify(data[0]), /Comentario de ejemplo/);
 
       // Las altas y entradas también quedan; nunca el texto de una contraseña ni de la nota.
       const acciones = data.map((b) => b.accion);

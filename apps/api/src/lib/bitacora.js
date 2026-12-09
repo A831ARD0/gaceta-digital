@@ -6,6 +6,7 @@
 export const TIPOS_BITACORA = Object.freeze(['sesion', 'cuenta', 'usuario', 'edicion', 'nota', 'trivia', 'sopa', 'comentario', 'personas']);
 export const LIMITE_BITACORA = 50;
 const MAX_TITULO = 160;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const corto = (texto) => {
   const t = String(texto ?? '').replace(/\s+/g, ' ').trim();
@@ -124,13 +125,19 @@ export const ACCIONES = {
     describir: ({ req, antes }) => ({ accion: 'sopa.quitar', tipo: 'sopa', objetoId: req.params.id, titulo: antes?.titulo }),
   },
 
+  // Lo que escriben los lectores no se copia: solo quién lo escribió y en qué nota.
   'PATCH /v1/panel/comentarios/:id': {
-    describir: ({ res }) => ({
+    antes: async (req, store) => {
+      if (!UUID.test(req.params.id)) return null;
+      const comentario = await store.getComentario(req.params.id);
+      return comentario ? store.panelNota(comentario.notaId) : null;
+    },
+    describir: ({ res, antes }) => ({
       accion: res.estado === 'oculto' ? 'comentario.ocultar' : 'comentario.publicar',
       tipo: 'comentario',
       objetoId: res.id,
-      titulo: res.texto,
-      detalle: { notaId: res.notaId ?? null, autor: res.autor },
+      titulo: antes?.titulo ?? null,
+      detalle: { notaId: res.notaId ?? null, autor: res.autor, autorNombre: res.autorNombre ?? null },
     }),
   },
 

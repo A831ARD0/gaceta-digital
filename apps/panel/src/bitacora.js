@@ -19,6 +19,12 @@ const comillas = (t) => (t ? `«${t}»` : '(sin título)');
 const listaY = (partes) => (partes.length < 2 ? partes.join('') : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`);
 const camposDe = (d) => (d?.campos?.length ? ` (${listaY(d.campos.map((c) => CAMPO[c] ?? c))})` : '');
 
+// De quién y en qué nota; el texto del comentario no se guarda.
+const deComentario = (b) => {
+  const autor = b.detalle?.autorNombre ?? b.detalle?.autor;
+  return `${autor ? ` de ${autor}` : ''}${b.titulo ? ` en la nota ${comillas(b.titulo)}` : ''}`;
+};
+
 const FRASES = {
   'sesion.entrar': () => 'entró al panel',
   'sesion.fallo': (b) => `intentó entrar como ${comillas(b.titulo)} con una contraseña incorrecta`,
@@ -52,8 +58,8 @@ const FRASES = {
   'trivia.borrar': (b) => `borró la pregunta ${comillas(b.titulo)}`,
   'sopa.guardar': (b) => `guardó la sopa de letras de la edición ${comillas(b.titulo)}`,
   'sopa.quitar': (b) => `quitó la sopa de letras de la edición ${comillas(b.titulo)}`,
-  'comentario.ocultar': (b) => `ocultó el comentario ${comillas(b.titulo)}`,
-  'comentario.publicar': (b) => `publicó el comentario ${comillas(b.titulo)}`,
+  'comentario.ocultar': (b) => `ocultó un comentario${deComentario(b)}`,
+  'comentario.publicar': (b) => `publicó un comentario${deComentario(b)}`,
   'personas.importar': (b) => {
     const d = b.detalle ?? {};
     const borradas = d.borradas ? `, borró ${d.borradas}` : '';

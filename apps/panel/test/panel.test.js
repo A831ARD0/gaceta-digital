@@ -116,6 +116,11 @@ test('la bitácora se lee como frases', async () => {
   );
   assert.equal(fraseBitacora(b('sesion.fallo', { cuentaNombre: null, titulo: 'ana' })).quien, 'Alguien');
   assert.equal(fraseBitacora(b('edicion.orden', { detalle: { notas: true, trivias: false } })).que, 'cambió el orden de las notas de la edición «Marzo»');
+  assert.equal(
+    fraseBitacora(b('comentario.ocultar', { titulo: 'Torneo', detalle: { autor: 'u-1', autorNombre: 'Carla' } })).que,
+    'ocultó un comentario de Carla en la nota «Torneo»',
+  );
+  assert.equal(fraseBitacora(b('comentario.publicar', { titulo: null, detalle: { autor: 'u-1' } })).que, 'publicó un comentario de u-1');
   assert.equal(enlaceBitacora(b('edicion.publicar')), '#/edicion/ed-1');
   assert.equal(enlaceBitacora(b('edicion.borrar')), null);
   assert.equal(enlaceBitacora(b('nota.borrar', { detalle: { edicionId: 'ed 2' } })), '#/edicion/ed%202');
