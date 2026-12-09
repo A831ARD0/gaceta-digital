@@ -111,7 +111,9 @@ for (const motor of motores) {
       const { app, panel, reportar, moderar } = await nuevaApp();
       assert.equal((await app.inject({ method: 'POST', url: `/v1/comentarios/${EJEMPLO}/reportes` })).statusCode, 401);
       assert.equal((await reportar('no-es-uuid', 'b')).statusCode, 404);
-      assert.equal((await reportar('00000000-0000-4000-8000-000000000999', 'b')).statusCode, 404);
+      const inexistente = await reportar('00000000-0000-4000-8000-000000000999', 'b');
+      assert.equal(inexistente.statusCode, 404);
+      assert.equal(inexistente.json().error, 'Comentario no encontrado');
       assert.equal((await app.inject({ url: '/v1/panel/comentarios' })).statusCode, 401);
       assert.equal((await moderar(EJEMPLO, 'borrado')).statusCode, 400);
       assert.equal((await moderar('00000000-0000-4000-8000-000000000999', 'oculto')).statusCode, 404);

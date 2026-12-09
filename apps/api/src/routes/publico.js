@@ -17,7 +17,7 @@ export default async function rutasPublicas(app, { store, config }) {
     const persona = await store.getPersona(usuario.id);
     return { ...usuario, region: persona?.region ?? null };
   };
-  const noEncontrada = (reply, que = 'Nota') => reply.code(404).send({ error: `${que} no encontrada` });
+  const noEncontrada = (reply, mensaje = 'Nota no encontrada') => reply.code(404).send({ error: mensaje });
 
   app.get('/health', async () => ({ ok: true }));
 
@@ -33,12 +33,12 @@ export default async function rutasPublicas(app, { store, config }) {
   app.get('/v1/ediciones', async () => ({ data: await store.listEdiciones() }));
 
   app.get('/v1/ediciones/:id/notas', async (request, reply) => {
-    if (!(await store.getEdicion(request.params.id))) return noEncontrada(reply, 'Edición');
+    if (!(await store.getEdicion(request.params.id))) return noEncontrada(reply, 'Edición no encontrada');
     return { data: await store.listNotas(request.params.id) };
   });
 
   app.get('/v1/ediciones/:id/juegos', async (request, reply) => {
-    if (!(await store.getEdicion(request.params.id))) return noEncontrada(reply, 'Edición');
+    if (!(await store.getEdicion(request.params.id))) return noEncontrada(reply, 'Edición no encontrada');
     return store.juegos(request.params.id);
   });
 
@@ -90,9 +90,9 @@ export default async function rutasPublicas(app, { store, config }) {
   app.post('/v1/comentarios/:id/reportes', async (request, reply) => {
     const usuario = usuarioDe(request);
     if (!usuario) return reply.code(401).send({ error: 'Inicia sesión para reportar' });
-    if (!UUID.test(request.params.id)) return noEncontrada(reply, 'Comentario');
+    if (!UUID.test(request.params.id)) return noEncontrada(reply, 'Comentario no encontrado');
     const comentario = await store.getComentario(request.params.id);
-    if (!comentario || comentario.estado !== 'publicado') return noEncontrada(reply, 'Comentario');
+    if (!comentario || comentario.estado !== 'publicado') return noEncontrada(reply, 'Comentario no encontrado');
     if (comentario.autor === usuario.id) return reply.code(400).send({ error: 'No puedes reportar tu propio comentario' });
     const umbral = config.reportesParaOcultar ?? 3;
     await store.reportarComentario(comentario.id, usuario.id, umbral);
@@ -124,7 +124,7 @@ export default async function rutasPublicas(app, { store, config }) {
   // Cualquiera puede jugar; solo con sesión se suman puntos a la región.
   app.post('/v1/juegos/trivia/:id/respuesta', async (request, reply) => {
     const trivia = await store.getTrivia(request.params.id);
-    if (!trivia) return noEncontrada(reply, 'Pregunta');
+    if (!trivia) return noEncontrada(reply, 'Pregunta no encontrada');
     const opcion = request.body?.opcion;
     if (!Number.isInteger(opcion) || opcion < 0 || opcion >= trivia.opciones.length) {
       return reply.code(400).send({ error: 'opcion no es válida' });
