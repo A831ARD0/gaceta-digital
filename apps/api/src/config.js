@@ -23,7 +23,5 @@ export function loadConfig(env = process.env) {
     reportesParaOcultar: enteroNoNegativo(env.REPORTES_PARA_OCULTAR, 3),
     // Días que se conserva la bitácora del panel; lo más viejo se borra solo (0 = no borrar nunca).
     bitacoraDias: enteroNoNegativo(env.BITACORA_DIAS, 365),
-    orgName: env.ORG_NAME ?? 'Mi organización',
-    pubName: env.PUB_NAME ?? 'Gaceta',
   };
 }

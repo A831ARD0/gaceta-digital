@@ -21,7 +21,7 @@ La gaceta es pública. Cuando se abre desde la app móvil de la organización, d
    ```
 3. La API valida firma y vigencia. Si es válido, los eventos quedan asociados al usuario, y el lector puede ver y escribir comentarios, reaccionar y sumar puntos de trivia para su `region`.
 4. Si el token falta o no es válido, la lectura sigue funcionando como visita anónima.
-5. Los eventos identificados se envían por webhook o se consultan por API desde los sistemas de la organización.
+5. Las visitas, con cuántas fueron de lectores identificados, se ven en el panel (`GET /v1/metricas/visitas` en la API).
 
 > La clave se genera en el servidor, nunca dentro de la app. No se debe firmar el token en el celular.
 

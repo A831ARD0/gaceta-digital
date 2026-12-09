@@ -2,7 +2,7 @@
 
 Plataforma **open source** para publicar la revista o gaceta interna de cualquier organización: un visor hojeable propio, notas, juegos, archivo de ediciones y métricas de lectura, sin depender de servicios de pago por suscripción.
 
-> Estado: **en desarrollo**. Ya funcionan el visor (revista hojeable, notas, juegos y archivo), el panel editorial para publicar ediciones y la API sobre PostgreSQL; ver el [plan de trabajo](docs/arquitectura.md#plan-de-trabajo).
+> **Manuales:** [instalación](docs/manual/instalacion.md), [panel editorial](docs/manual/panel.md) y [lectores](docs/manual/lectores.md).
 
 ## Qué resuelve
 
@@ -10,7 +10,8 @@ Plataforma **open source** para publicar la revista o gaceta interna de cualquie
 - **Métricas públicas anónimas.** Cuántas visitas tuvo cada edición y nota, y desde qué ciudad aproximada (no se guarda la IP completa).
 - **Lectores identificados.** Dentro de la app móvil de la organización el usuario ya tiene sesión: la app abre la gaceta con un código firmado y la gaceta sabe **quién** lee **qué** y **cuándo**.
 - **Participación con sesión.** Reacciones y comentarios requieren iniciar sesión. Sin sesión solo se ve cuántos comentarios hay.
-- **Integración sin dependencia.** Funciona sola, y se conecta con otros sistemas (ERP, intranet, BI, identidad) por API REST, webhooks y OIDC.
+- **Lectura sin conexión.** La app y las últimas 3 ediciones abiertas se leen sin internet.
+- **Integración sin dependencia.** Funciona sola, y se conecta con otros sistemas por su API REST documentada.
 
 ## Estructura
 
@@ -20,7 +21,8 @@ apps/
   visor/    Visor hojeable web/PWA (PDF.js + StPageFlip)
   panel/    Panel editorial: ediciones, PDF, notas y juegos
 docs/
-  arquitectura.md            Componentes, decisiones y plan
+  manual/                    Manuales de instalación, panel y lectores
+  arquitectura.md            Componentes, decisiones e ideas a futuro
   integracion-app-movil.md   Cómo abrir la gaceta con sesión desde una app
   api/openapi.yaml           Contrato de la API
   decisiones/                Registro de decisiones (ADR)
