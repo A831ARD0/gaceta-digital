@@ -3,7 +3,8 @@ info:
   title: Gaceta Digital API
   version: 0.1.0
   license:
-    name: MIT
+    name: AGPL-3.0-or-later
+    identifier: AGPL-3.0-or-later
 components:
   securitySchemes:
     tokenApp:

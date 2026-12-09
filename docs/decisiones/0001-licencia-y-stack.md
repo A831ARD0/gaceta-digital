@@ -9,7 +9,7 @@ El proyecto es open source, sin cobro, y debe poder instalarse en cualquier serv
 
 ## Decisión
 
-- Licencia **MIT**.
+- Licencia **MIT** (reemplazada por AGPL-3.0, ver [0002](0002-licencia-agpl.md)).
 - API en **Node.js 22 + Fastify**; base de datos **PostgreSQL**.
 - Visor con **PDF.js** y **StPageFlip**.
 - Despliegue con **Docker** (compatible con Dokploy, Coolify o Kubernetes).

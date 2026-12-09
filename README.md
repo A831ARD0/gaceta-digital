@@ -69,4 +69,6 @@ Lee [CONTRIBUTING.md](CONTRIBUTING.md). Los cambios entran por pull request a `m
 
 ## Licencia
 
-[MIT](LICENSE).
+[GNU AGPL-3.0](LICENSE) o posterior.
+
+Puedes usar, instalar y modificar Gaceta Digital libremente, también en tu organización. Si la modificas y la ofreces a otras personas por la red (por ejemplo, tu gaceta en internet), debes darles acceso al código fuente de tu versión con la misma licencia.

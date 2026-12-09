@@ -13,6 +13,7 @@ Gracias por tu interés en Gaceta Digital.
 - No subas datos personales reales ni credenciales. Usa datos de ejemplo.
 - Los cambios a la API se reflejan en `docs/api/openapi.yaml`.
 - Las decisiones de arquitectura se registran en `docs/decisiones/`.
+- Al contribuir aceptas que tu aporte se publique bajo la licencia del proyecto, [AGPL-3.0 o posterior](LICENSE).
 
 ## Mensajes de commit
 

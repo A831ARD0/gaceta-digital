@@ -2,7 +2,7 @@
   "name": "gaceta-digital",
   "private": true,
   "description": "Plataforma open source para publicar la gaceta interna de una organización.",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "workspaces": [
     "apps/*"
