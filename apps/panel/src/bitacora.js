@@ -81,3 +81,11 @@ export function enlaceBitacora(b) {
   if (b.tipo === 'comentario') return '#/comentarios';
   return null;
 }
+
+// Cuánto tiempo se conserva la bitácora, en palabras. 0 o nada: para siempre (sin texto).
+export function plazoBitacora(dias) {
+  if (!Number.isInteger(dias) || dias <= 0) return null;
+  if (dias % 365 === 0) return dias === 365 ? 'un año' : `${dias / 365} años`;
+  if (dias % 30 === 0 && dias < 365) return dias === 30 ? 'un mes' : `${dias / 30} meses`;
+  return dias === 1 ? '1 día' : `${dias} días`;
+}

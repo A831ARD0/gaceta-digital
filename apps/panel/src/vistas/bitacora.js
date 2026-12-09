@@ -1,5 +1,5 @@
 import { h } from '../dom.js';
-import { enlaceBitacora, fraseBitacora } from '../bitacora.js';
+import { enlaceBitacora, fraseBitacora, plazoBitacora } from '../bitacora.js';
 
 const TIPOS = {
   edicion: 'Ediciones',
@@ -29,11 +29,13 @@ export function montar(raiz, { api }) {
     Object.entries(TIPOS).map(([id, nombre]) => h('option', { value: id }, nombre)),
   );
   const lista = h('div', { class: 'bitacora' });
+  const DESCRIPCION = 'Quién hizo cada cambio en el panel. No se guardan contraseñas ni el texto de lo editado, solo qué cambió.';
+  const descripcion = h('p', { class: 'tenue' }, DESCRIPCION);
   const mas = h('button', { type: 'button', class: 'boton secundario', hidden: true, onclick: () => cargar(true) }, 'Ver más');
 
   raiz.append(
     h('div', { class: 'encabezado' }, h('h1', { tabindex: -1 }, 'Bitácora')),
-    h('p', { class: 'tenue' }, 'Quién hizo cada cambio en el panel. No se guardan contraseñas ni el texto de lo editado, solo qué cambió.'),
+    descripcion,
     h('div', { class: 'filtros-bitacora' }, cuenta, tipo),
     lista,
     h('div', { class: 'acciones' }, mas),
@@ -72,6 +74,8 @@ export function montar(raiz, { api }) {
       const r = await api.bitacora({ cuenta: cuenta.value, tipo: tipo.value, antes: seguir ? siguiente : null });
       if (!vivo || mio !== turno) return;
       if (!seguir) lista.replaceChildren();
+      const plazo = plazoBitacora(r.conservarDias);
+      descripcion.textContent = plazo ? `${DESCRIPCION} Se conserva ${plazo}; lo más antiguo se borra solo.` : DESCRIPCION;
       if (!r.data.length && !seguir) lista.append(h('p', { class: 'tenue' }, 'No hay registros con estos filtros.'));
       // Agrupa por día; un día puede continuar en la siguiente página.
       for (const b of r.data) {

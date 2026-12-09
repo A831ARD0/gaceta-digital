@@ -212,7 +212,7 @@ export default async function rutasPanel(app, { store, config }) {
       limite: LIMITE_BITACORA,
     };
     const data = await store.listBitacora(filtros);
-    return { data, siguiente: data.length === LIMITE_BITACORA ? data.at(-1).id : null, tipos: TIPOS_BITACORA };
+    return { data, siguiente: data.length === LIMITE_BITACORA ? data.at(-1).id : null, tipos: TIPOS_BITACORA, conservarDias: config.bitacoraDias ?? 365 };
   });
 
   // ---- Usuarios del panel (solo administración) ----

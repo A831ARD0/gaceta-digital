@@ -5,6 +5,30 @@
 
 export const TIPOS_BITACORA = Object.freeze(['sesion', 'cuenta', 'usuario', 'edicion', 'nota', 'trivia', 'sopa', 'comentario', 'personas']);
 export const LIMITE_BITACORA = 50;
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+// Borra lo que tenga más de `dias` días: al arrancar y después una vez al día.
+// Devuelve una función para detenerlo. Con dias = 0 no se borra nada.
+export function conservarBitacora({ store, dias, log = console, ahora = () => Date.now(), cadaMs = DIA_MS }) {
+  if (!dias) return () => {};
+  const limpiar = async () => {
+    try {
+      const borrados = await store.borrarBitacoraAntesDe(new Date(ahora() - dias * DIA_MS).toISOString());
+      if (borrados) log.info?.(`Bitácora: ${borrados} registros de más de ${dias} días borrados`);
+      return borrados;
+    } catch (err) {
+      log.error?.(err, 'No se pudo limpiar la bitácora');
+      return 0;
+    }
+  };
+  const primera = limpiar();
+  const reloj = setInterval(limpiar, cadaMs);
+  reloj.unref?.();
+  const detener = () => clearInterval(reloj);
+  detener.primera = primera;
+  detener.limpiar = limpiar;
+  return detener;
+}
 const MAX_TITULO = 160;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

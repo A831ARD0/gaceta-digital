@@ -252,6 +252,7 @@ export function createPgStore(pool) {
           ORDER BY id DESC LIMIT $4`,
         [antes ?? null, cuentaId ?? null, tipo ?? null, limite],
       ),
+    borrarBitacoraAntesDe: async (fecha) => (await pool.query('DELETE FROM bitacora WHERE fecha < $1', [fecha])).rowCount,
     registrarAccesoPanel: async (id) => {
       await pool.query('UPDATE usuarios_panel SET ultimo_acceso = now() WHERE id = $1', [id]);
     },

@@ -106,7 +106,8 @@ test('la contraseña al azar tiene 12 caracteres legibles en grupos de 4', () =>
 });
 
 test('la bitácora se lee como frases', async () => {
-  const { fraseBitacora, enlaceBitacora } = await import('../src/bitacora.js');
+  const { fraseBitacora, enlaceBitacora, plazoBitacora } = await import('../src/bitacora.js');
+  assert.deepEqual([365, 730, 90, 45, 0, undefined].map(plazoBitacora), ['un año', '2 años', '3 meses', '45 días', null, null]);
   const b = (accion, extra = {}) => ({ accion, cuentaNombre: 'Ana', titulo: 'Marzo', tipo: accion.split('.')[0], objetoId: 'ed-1', ...extra });
   assert.deepEqual(fraseBitacora(b('edicion.publicar')), { quien: 'Ana', que: 'publicó la edición «Marzo»' });
   assert.equal(fraseBitacora(b('nota.editar', { detalle: { campos: ['titulo', 'cuerpo', 'pagina'] } })).que, 'editó la nota «Marzo» (título, texto y página)');

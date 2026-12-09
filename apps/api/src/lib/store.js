@@ -239,6 +239,11 @@ export function createMemoryStore(datos = ejemplo()) {
       }
       return data;
     },
+    borrarBitacoraAntesDe: (fecha) => {
+      const antes = bitacora.length;
+      bitacora = bitacora.filter((b) => b.fecha >= fecha);
+      return antes - bitacora.length;
+    },
     registrarAccesoPanel: (id) => {
       const u = usuariosPanel.get(id);
       if (u) u.ultimoAcceso = new Date().toISOString();

@@ -5,6 +5,7 @@ import { buildApp } from '../src/app.js';
 import rutasPanel from '../src/routes/panel.js';
 import { createMemoryStore } from '../src/lib/store.js';
 import { motores } from './motores.js';
+import { conservarBitacora } from '../src/lib/bitacora.js';
 
 const CLAVE = 'clave-del-panel-de-prueba';
 const CONTRA = 'contrasena-de-prueba-1';
@@ -13,7 +14,8 @@ const bearer = (token) => ({ authorization: `Bearer ${token}` });
 for (const motor of motores) {
   describe(`bitácora (${motor.nombre})`, () => {
     async function preparar() {
-      const app = buildApp({ config: { appTokenSecret: 'secreto-de-prueba', panelClave: CLAVE }, store: await motor.crear() });
+      const store = await motor.crear();
+      const app = buildApp({ config: { appTokenSecret: 'secreto-de-prueba', panelClave: CLAVE }, store });
       const pedir = (headers, url, method = 'GET', payload) => app.inject({ method, url, headers, payload });
       const entrar = async (usuario, clave) => {
         const r = await app.inject({ method: 'POST', url: '/v1/panel/sesion', payload: { usuario, clave } });
@@ -26,7 +28,7 @@ for (const motor of motores) {
       await pedir(admin, '/v1/panel/usuarios', 'POST', { usuario: 'edita', nombre: 'Eli Edita', rol: 'editor', contrasena: CONTRA });
       const editor = await entrar('edita', CONTRA);
       const leer = async (query = '') => (await pedir(admin, `/v1/panel/bitacora${query}`)).json();
-      return { app, pedir, entrar, admin, editor, ana, leer };
+      return { app, store, pedir, entrar, admin, editor, ana, leer };
     }
 
     test('registra quién hizo cada cambio, sin guardar contraseñas', async () => {
@@ -99,6 +101,28 @@ for (const motor of motores) {
       assert.deepEqual(segunda.data.map((b) => b.titulo), ['Nota 4', 'Nota 3', 'Nota 2', 'Nota 1', 'Nota 0']);
       assert.equal(segunda.siguiente, null);
       assert.equal((await pedir(editor, '/v1/panel/bitacora')).statusCode, 403);
+    });
+
+    test('se conserva un año y lo más viejo se borra solo', async () => {
+      const { store, leer } = await preparar();
+      const r = await leer();
+      assert.equal(r.conservarDias, 365);
+      const total = r.data.length;
+      assert.ok(total > 0);
+      const DIA = 24 * 60 * 60 * 1000;
+      const sinLog = { info() {}, error() {} };
+      // Hoy no hay nada de hace más de un año.
+      const hoy = conservarBitacora({ store, dias: 365, log: sinLog });
+      assert.equal(await hoy.primera, 0);
+      hoy();
+      assert.equal((await leer()).data.length, total);
+      // Un año y un día después, todo lo de hoy ya sobra.
+      const despues = conservarBitacora({ store, dias: 365, log: sinLog, ahora: () => Date.now() + 366 * DIA });
+      assert.equal(await despues.primera, total);
+      despues();
+      assert.equal((await leer()).data.length, 0);
+      // Con 0 días no se borra nunca.
+      assert.equal(conservarBitacora({ store, dias: 0 }).primera, undefined);
     });
   });
 }

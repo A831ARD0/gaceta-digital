@@ -32,7 +32,7 @@ Cada cuenta tiene un rol, y cada sección pide un permiso (403 si la cuenta no l
 | `editor` | `ediciones`, `metricas` |
 | `moderador` | `comentarios` |
 
-`ediciones` cubre ediciones, PDF, notas, orden, trivia y sopa. Cada cambio que sale bien (y cada intento fallido de entrar) queda en la bitácora; las descripciones viven en `src/lib/bitacora.js` y la API no arranca si una ruta del panel que cambia datos no tiene la suya. La cuenta y su rol se leen en cada petición: desactivar o cambiar el rol aplica de inmediato, y cambiar la contraseña cierra las demás sesiones. `PANEL_CLAVE` firma las sesiones y, solo mientras no exista ninguna cuenta `admin` activa, sirve para entrar (sin `usuario`) y crear la primera. Para recuperar el acceso desde el servidor: `npm run panel:admin -- <usuario> "Nombre"` (requiere `DATABASE_URL`; pide la contraseña).
+`ediciones` cubre ediciones, PDF, notas, orden, trivia y sopa. Cada cambio que sale bien (y cada intento fallido de entrar) queda en la bitácora, que se conserva `BITACORA_DIAS` días (365 por defecto; lo más viejo se borra al arrancar y una vez al día; 0 no borra nunca); las descripciones viven en `src/lib/bitacora.js` y la API no arranca si una ruta del panel que cambia datos no tiene la suya. La cuenta y su rol se leen en cada petición: desactivar o cambiar el rol aplica de inmediato, y cambiar la contraseña cierra las demás sesiones. `PANEL_CLAVE` firma las sesiones y, solo mientras no exista ninguna cuenta `admin` activa, sirve para entrar (sin `usuario`) y crear la primera. Para recuperar el acceso desde el servidor: `npm run panel:admin -- <usuario> "Nombre"` (requiere `DATABASE_URL`; pide la contraseña).
 
 | Método | Ruta | Qué hace |
 | --- | --- | --- |
